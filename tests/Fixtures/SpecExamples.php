@@ -27,7 +27,7 @@ final class SpecExamples
                 continue;
             }
 
-            $example = self::dig($operation, ['responses', (string) $status, 'content', 'application/json', 'example']);
+            $example = self::dig(self::responses($operation)[$status] ?? [], ['content', 'application/json', 'example']);
             if (!is_array($example)) {
                 throw new RuntimeException(sprintf('%s has no %d example.', $operationId, $status));
             }
@@ -118,6 +118,9 @@ final class SpecExamples
     }
 
     /**
+     * An operation's responses by status, with shared `$ref` responses
+     * (`#/components/responses/…`) resolved.
+     *
      * @param array<mixed> $operation
      *
      * @return array<int, array<mixed>>
@@ -128,11 +131,37 @@ final class SpecExamples
         $all = $operation['responses'] ?? [];
         foreach (is_array($all) ? $all : [] as $status => $response) {
             if (is_array($response)) {
-                $responses[(int) $status] = $response;
+                $responses[(int) $status] = self::resolve($response);
             }
         }
 
         return $responses;
+    }
+
+    /**
+     * Follows a local `$ref`, so a referenced response's examples aren't
+     * silently skipped.
+     *
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private static function resolve(array $node): array
+    {
+        $ref = $node['$ref'] ?? null;
+        if (!is_string($ref)) {
+            return $node;
+        }
+        if (!str_starts_with($ref, '#/')) {
+            throw new RuntimeException(sprintf('Unsupported $ref %s.', $ref));
+        }
+
+        $target = self::dig(self::document(), explode('/', substr($ref, 2)));
+        if (!is_array($target)) {
+            throw new RuntimeException(sprintf('Unresolvable $ref %s.', $ref));
+        }
+
+        return self::resolve($target);
     }
 
     /**
