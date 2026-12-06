@@ -6,6 +6,7 @@ namespace PayPossible\Exception;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 
 /**
  * HTTP 429 `throttled`: rate limit exceeded. Wait retryAfter() seconds
@@ -13,6 +14,8 @@ use DateTimeInterface;
  */
 final class RateLimitedException extends ApiException
 {
+    private const string HTTP_DATE = 'D, d M Y H:i:s \G\M\T';
+
     /**
      * Seconds to wait, from the `Retry-After` header; null when it is missing
      * or unreadable. An HTTP-date is converted to seconds from $now.
@@ -28,7 +31,9 @@ final class RateLimitedException extends ApiException
             return (int) $value;
         }
 
-        $date = DateTimeImmutable::createFromFormat(DateTimeInterface::RFC7231, $value);
+        // An HTTP-date is always GMT (RFC 9110). Spelled out because PHP 8.5
+        // deprecates DateTimeInterface::RFC7231.
+        $date = DateTimeImmutable::createFromFormat(self::HTTP_DATE, $value, new DateTimeZone('UTC'));
         if ($date === false) {
             return null;
         }

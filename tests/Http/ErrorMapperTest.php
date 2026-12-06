@@ -173,6 +173,20 @@ final class ErrorMapperTest extends TestCase
         self::assertSame(90, self::throttled('Sat, 05 Dec 2026 12:01:30 GMT')->retryAfter($now));
     }
 
+    public function testRetryAfterHttpDateIgnoresTheDefaultTimezone(): void
+    {
+        $default = date_default_timezone_get();
+        date_default_timezone_set('America/Chicago');
+
+        try {
+            $now = new DateTimeImmutable('2026-12-05T12:00:00+00:00');
+
+            self::assertSame(90, self::throttled('Sat, 05 Dec 2026 12:01:30 GMT')->retryAfter($now));
+        } finally {
+            date_default_timezone_set($default);
+        }
+    }
+
     public function testRetryAfterInThePastIsZero(): void
     {
         $now = new DateTimeImmutable('2026-12-05T12:00:00+00:00');
