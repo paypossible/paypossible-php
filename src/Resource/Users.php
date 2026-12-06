@@ -8,7 +8,15 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\AccountLockedException;
+use PayPossible\Exception\AuthenticationException;
+use PayPossible\Exception\BadRequestException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\PermissionDeniedException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\TokenBlacklistedException;
+use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Timezone;
 use PayPossible\Model\UserDetail;
@@ -51,7 +59,15 @@ final class Users
      * `POST /api/v2/users` (createUser)
      *
      * @param UserCreate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function create(UserCreate|array $body): UserDetail
     {
@@ -79,7 +95,11 @@ final class Users
      *
      * `GET /api/v2/users/me` (getCurrentUser)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function me(): UserDetail
     {
@@ -108,7 +128,15 @@ final class Users
      * `PUT /api/v2/users/me` (replaceCurrentUser)
      *
      * @param UserReplace|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function replaceMe(UserReplace|array $body): UserDetail
     {
@@ -137,7 +165,15 @@ final class Users
      * `PATCH /api/v2/users/me` (updateCurrentUser)
      *
      * @param UserUpdate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function updateMe(UserUpdate|array $body = []): UserDetail
     {
@@ -165,7 +201,11 @@ final class Users
      *
      * `GET /api/v2/users/me/settings` (getUserSettings)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function settings(): UserSettings
     {
@@ -194,7 +234,15 @@ final class Users
      * `PUT /api/v2/users/me/settings` (replaceUserSettings)
      *
      * @param SettingsReplace|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function replaceSettings(SettingsReplace|array $body): UserSettings
     {
@@ -223,7 +271,15 @@ final class Users
      * `PATCH /api/v2/users/me/settings` (updateUserSettings)
      *
      * @param SettingsInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function updateSettings(SettingsInput|array $body = []): UserSettings
     {
@@ -252,7 +308,11 @@ final class Users
      * `GET /api/v2/users/timezones` (listTimezones)
      *
      * @return list<Timezone>
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function timezones(): array
     {
@@ -281,7 +341,15 @@ final class Users
      * `POST /api/v2/users/validate-password` (validatePassword)
      *
      * @param PasswordInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function validatePassword(PasswordInput|array $body): void
     {

@@ -8,7 +8,17 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\AccountLockedException;
+use PayPossible\Exception\AuthenticationException;
+use PayPossible\Exception\BadRequestException;
+use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\PermissionDeniedException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\TokenBlacklistedException;
+use PayPossible\Exception\TransitionNotAllowedException;
+use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Lead;
@@ -52,7 +62,15 @@ final class Leads
      * `POST /api/v2/leads` (createLead)
      *
      * @param LeadCreate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function create(LeadCreate|array $body): LeadDetail
     {
@@ -84,7 +102,12 @@ final class Leads
      *
      * @param ?ListLeadsQuery $query filters, ordering and page size
      * @return Paginator<Lead> the first page, already fetched; iterate for every result
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function list(?ListLeadsQuery $query = null): Paginator
     {
@@ -114,7 +137,12 @@ final class Leads
      *
      * `GET /api/v2/leads/{id}` (getLead)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function get(string $id): LeadDetail
     {
@@ -143,7 +171,16 @@ final class Leads
      * `PUT /api/v2/leads/{id}` (replaceLead)
      *
      * @param LeadReplace|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function replace(string $id, LeadReplace|array $body = []): LeadDetail
     {
@@ -172,7 +209,16 @@ final class Leads
      * `PATCH /api/v2/leads/{id}` (updateLead)
      *
      * @param LeadUpdate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function update(string $id, LeadUpdate|array $body = []): LeadDetail
     {
@@ -200,7 +246,14 @@ final class Leads
      *
      * `POST /api/v2/leads/{id}/copy` (copyLead)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function copy(string $id): LeadDetail
     {
@@ -228,7 +281,15 @@ final class Leads
      *
      * `POST /api/v2/leads/{id}/ping` (pingLead)
      *
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function ping(string $id): LeadDetailWithTask
     {
@@ -257,7 +318,17 @@ final class Leads
      * `POST /api/v2/leads/{id}/reapply` (reapplyLead)
      *
      * @param LeadUpdate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function reapply(string $id, LeadUpdate|array $body = []): LeadDetail
     {
@@ -285,7 +356,14 @@ final class Leads
      *
      * `POST /api/v2/leads/{id}/validate` (validateLead)
      *
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function validate(string $id): LeadDetail
     {

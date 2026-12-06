@@ -8,7 +8,18 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\AccountLockedException;
+use PayPossible\Exception\AuthenticationException;
+use PayPossible\Exception\BadRequestException;
+use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\PermissionDeniedException;
+use PayPossible\Exception\RateLimitedException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\TokenBlacklistedException;
+use PayPossible\Exception\TransitionNotAllowedException;
+use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Loan;
@@ -55,7 +66,12 @@ final class Loans
      *
      * @param ?ListLoansQuery $query filters, ordering and page size
      * @return Paginator<Loan> the first page, already fetched; iterate for every result
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function list(?ListLoansQuery $query = null): Paginator
     {
@@ -85,7 +101,12 @@ final class Loans
      *
      * `GET /api/v2/loans/{id}` (getLoan)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function get(string $id): LoanDetail
     {
@@ -114,7 +135,14 @@ final class Loans
      * `POST /api/v2/loans/{id}/create-order` (createLoanOrder)
      *
      * @return Created<OrderDetail> the object, and whether it was created (201) rather than already existing (200)
-     * @throws PayPossibleException
+     * @throws BadRequestException `loan_declined`, `loan_locked`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function createOrder(string $id): Created
     {
@@ -145,7 +173,17 @@ final class Loans
      * `POST /api/v2/loans/{id}/sdk-callback` (sdkCallbackLoan)
      *
      * @param SDKCallbackInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function sdkCallback(string $id, SDKCallbackInput|array $body): LoanDetail
     {
@@ -174,7 +212,13 @@ final class Loans
      * `GET /api/v2/loans/{id}/sdk-params` (getLoanSdkParams)
      *
      * @return array<mixed>|null
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function sdkParams(string $id): ?array
     {
@@ -204,7 +248,14 @@ final class Loans
      *
      * `POST /api/v2/loans/{id}/refresh` (refreshLoan)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws NotFoundException `not_found`
+     * @throws RateLimitedException `throttled`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function refresh(string $id): LoanDetailWithTask
     {

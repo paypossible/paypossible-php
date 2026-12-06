@@ -8,7 +8,17 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\AccountLockedException;
+use PayPossible\Exception\AuthenticationException;
+use PayPossible\Exception\BadRequestException;
+use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\PermissionDeniedException;
+use PayPossible\Exception\RateLimitedException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\TokenBlacklistedException;
+use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\OTP as OTPModel;
@@ -47,7 +57,16 @@ final class Otp
      * `POST /api/v2/otp` (createOtp)
      *
      * @param OTPCreate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws RateLimitedException `throttled`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function create(OTPCreate|array $body = []): OTPModel
     {
@@ -75,7 +94,14 @@ final class Otp
      *
      * `GET /api/v2/otp/{id}` (getOtp)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws RateLimitedException `throttled`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function get(string $id): OTPModel
     {
@@ -104,7 +130,17 @@ final class Otp
      * `POST /api/v2/otp/{id}/verify` (verifyOtp)
      *
      * @param OTPVerify|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws RateLimitedException `throttled`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function verify(string $id, OTPVerify|array $body): OTPToken
     {

@@ -8,7 +8,16 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\AccountLockedException;
+use PayPossible\Exception\AuthenticationException;
+use PayPossible\Exception\BadRequestException;
+use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\PermissionDeniedException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\TokenBlacklistedException;
+use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Address;
@@ -51,7 +60,12 @@ final class Addresses
      *
      * @param ?ListAddressesQuery $query filters, ordering and page size
      * @return Paginator<Address> the first page, already fetched; iterate for every result
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function list(?ListAddressesQuery $query = null): Paginator
     {
@@ -82,7 +96,15 @@ final class Addresses
      * `POST /api/v2/addresses` (createAddress)
      *
      * @param AddressCreate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function create(AddressCreate|array $body): Address
     {
@@ -110,7 +132,12 @@ final class Addresses
      *
      * `GET /api/v2/addresses/{id}` (getAddress)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function get(string $id): Address
     {
@@ -138,7 +165,13 @@ final class Addresses
      *
      * `POST /api/v2/addresses/{id}/make-primary` (makeAddressPrimary)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function makePrimary(string $id): Address
     {

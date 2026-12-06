@@ -8,7 +8,17 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\AccountLockedException;
+use PayPossible\Exception\AuthenticationException;
+use PayPossible\Exception\BadRequestException;
+use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\PermissionDeniedException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\TokenBlacklistedException;
+use PayPossible\Exception\TransitionNotAllowedException;
+use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Order;
@@ -58,7 +68,12 @@ final class Orders
      *
      * @param ?ListOrdersQuery $query filters, ordering and page size
      * @return Paginator<Order> the first page, already fetched; iterate for every result
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function list(?ListOrdersQuery $query = null): Paginator
     {
@@ -89,7 +104,15 @@ final class Orders
      * `POST /api/v2/orders` (createOrder)
      *
      * @param OrderCreate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function create(OrderCreate|array $body): OrderDetail
     {
@@ -117,7 +140,12 @@ final class Orders
      *
      * `GET /api/v2/orders/{id}` (getOrder)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function get(string $id): OrderDetail
     {
@@ -146,7 +174,16 @@ final class Orders
      * `PUT /api/v2/orders/{id}` (replaceOrder)
      *
      * @param OrderReplace|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function replace(string $id, OrderReplace|array $body): OrderDetail
     {
@@ -175,7 +212,16 @@ final class Orders
      * `PATCH /api/v2/orders/{id}` (updateOrder)
      *
      * @param OrderUpdate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function update(string $id, OrderUpdate|array $body = []): OrderDetail
     {
@@ -203,7 +249,13 @@ final class Orders
      *
      * `DELETE /api/v2/orders/{id}` (deleteOrder)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`, `permission_denied`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function delete(string $id): void
     {
@@ -232,7 +284,17 @@ final class Orders
      * `POST /api/v2/orders/{id}/approve` (approveOrder)
      *
      * @param ApproveInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function approve(string $id, ApproveInput|array $body = []): OrderDetailWithTask
     {
@@ -260,7 +322,14 @@ final class Orders
      *
      * `POST /api/v2/orders/{id}/cancel` (cancelOrder)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function cancel(string $id): OrderDetailWithTask
     {
@@ -288,7 +357,14 @@ final class Orders
      *
      * `POST /api/v2/orders/{id}/pay` (payOrder)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function pay(string $id): OrderDetail
     {
@@ -316,7 +392,14 @@ final class Orders
      *
      * `POST /api/v2/orders/{id}/refund` (refundOrder)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function refund(string $id): OrderDetail
     {
@@ -344,7 +427,14 @@ final class Orders
      *
      * `POST /api/v2/orders/{id}/send` (sendOrder)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function send(string $id): OrderDetail
     {
@@ -373,7 +463,17 @@ final class Orders
      * `POST /api/v2/orders/{id}/ship` (shipOrder)
      *
      * @param ShipInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function ship(string $id, ShipInput|array $body = []): OrderDetail
     {
@@ -402,7 +502,17 @@ final class Orders
      * `POST /api/v2/orders/{id}/sdk-callback` (sdkCallbackOrder)
      *
      * @param SDKCallbackInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function sdkCallback(string $id, SDKCallbackInput|array $body): OrderDetail
     {
@@ -431,7 +541,13 @@ final class Orders
      * `GET /api/v2/orders/{id}/sdk-params` (getOrderSdkParams)
      *
      * @return array<mixed>|null
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function sdkParams(string $id): ?array
     {

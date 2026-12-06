@@ -7,6 +7,8 @@ namespace PayPossible\Tools\Generator;
 use Nette\PhpGenerator\ClassType;
 use Nette\PhpGenerator\PhpFile;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\ValidationException;
+use PayPossible\Http\ErrorMapper;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Support\Created;
@@ -136,11 +138,40 @@ final class ResourceWriter
         [$returnType, $returnDoc, $body, $returnUses] = $this->response($operation, $call);
         array_push($uses, ...$returnUses);
 
+        $throws = self::throws($operation);
+        array_push($uses, ...array_keys($throws));
+
         $method->setReturnType($returnType);
         $method->setBody($body);
-        $method->addComment($this->docblock($operation, $docParams, $returnDoc));
+        $method->addComment($this->docblock($operation, $docParams, $returnDoc, $throws));
 
         return $uses;
+    }
+
+    /**
+     * The exceptions an operation's documented error responses become, in
+     * status order, each with what it stands for: its error codes, or field
+     * errors. The class for a code is ErrorMapper's, so the docs match what
+     * is thrown.
+     *
+     * @return array<class-string, list<string>> exception class → descriptions
+     */
+    private static function throws(Operation $operation): array
+    {
+        $errors = $operation->errors;
+        ksort($errors);
+
+        $throws = [];
+        foreach ($errors as $status => $error) {
+            if ($error['fieldErrors']) {
+                $throws[ValidationException::class][] = 'field errors; see errors()';
+            }
+            foreach ($error['codes'] as $code) {
+                $throws[ErrorMapper::exceptionClass($status, $code)][] = sprintf('`%s`', $code);
+            }
+        }
+
+        return $throws;
     }
 
     /**
@@ -219,9 +250,10 @@ final class ResourceWriter
     }
 
     /**
-     * @param list<string> $params
+     * @param list<string>                      $params
+     * @param array<class-string, list<string>> $throws
      */
-    private function docblock(Operation $operation, array $params, ?string $returnDoc): string
+    private function docblock(Operation $operation, array $params, ?string $returnDoc, array $throws): string
     {
         $lines = [];
         if ($operation->summary !== '') {
@@ -241,7 +273,10 @@ final class ResourceWriter
         if ($returnDoc !== null) {
             $lines[] = '@return ' . $returnDoc;
         }
-        $lines[] = '@throws PayPossibleException';
+        foreach ($throws as $class => $descriptions) {
+            $lines[] = sprintf('@throws %s %s', $this->ref($class), implode(', ', $descriptions));
+        }
+        $lines[] = '@throws PayPossibleException any other failure, e.g. a network error';
 
         return implode("\n", $lines);
     }

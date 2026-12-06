@@ -8,7 +8,17 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\AccountLockedException;
+use PayPossible\Exception\AuthenticationException;
+use PayPossible\Exception\BadRequestException;
+use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\PermissionDeniedException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\TokenBlacklistedException;
+use PayPossible\Exception\TransitionNotAllowedException;
+use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Offer;
@@ -57,7 +67,12 @@ final class Offers
      *
      * @param ?ListOffersQuery $query filters, ordering and page size
      * @return Paginator<Offer> the first page, already fetched; iterate for every result
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function list(?ListOffersQuery $query = null): Paginator
     {
@@ -87,7 +102,12 @@ final class Offers
      *
      * `GET /api/v2/offers/{id}` (getOffer)
      *
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function get(string $id): OfferDetail
     {
@@ -116,7 +136,17 @@ final class Offers
      * `POST /api/v2/offers/{id}/apply` (applyOffer)
      *
      * @param OfferApply|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function apply(string $id, OfferApply|array $body = []): OfferDetailWithTask
     {
@@ -145,7 +175,17 @@ final class Offers
      * `POST /api/v2/offers/{id}/sdk-auth` (sdkAuthOffer)
      *
      * @param SDKAuthInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function sdkAuth(string $id, SDKAuthInput|array $body): void
     {
@@ -174,7 +214,17 @@ final class Offers
      * `POST /api/v2/offers/{id}/sdk-callback` (sdkCallbackOffer)
      *
      * @param SDKCallbackInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function sdkCallback(string $id, SDKCallbackInput|array $body): OfferDetail
     {
@@ -203,7 +253,13 @@ final class Offers
      * `GET /api/v2/offers/{id}/sdk-params` (getOfferSdkParams)
      *
      * @return array<mixed>|null
-     * @throws PayPossibleException
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function sdkParams(string $id): ?array
     {
@@ -234,7 +290,17 @@ final class Offers
      * `POST /api/v2/offers/{id}/send-otp` (sendOfferOtp)
      *
      * @param SendOTPInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function sendOtp(string $id, SendOTPInput|array $body): OfferDetail
     {
@@ -263,7 +329,17 @@ final class Offers
      * `POST /api/v2/offers/{id}/validate-otp` (validateOfferOtp)
      *
      * @param ValidateOTPInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AuthenticationException `not_authenticated`, `authentication_failed`
+     * @throws TokenBlacklistedException `token_blacklisted`
+     * @throws AccountLockedException `account_locked`
+     * @throws PermissionDeniedException `csrf_failed`
+     * @throws TransitionNotAllowedException `transition_not_allowed`
+     * @throws NotFoundException `not_found`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function validateOtp(string $id, ValidateOTPInput|array $body): OfferDetail
     {

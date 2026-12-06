@@ -8,7 +8,10 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Category;
@@ -50,7 +53,9 @@ final class Categories
      *
      * @param ?ListCategoriesQuery $query filters, ordering and page size
      * @return Paginator<Category> the first page, already fetched; iterate for every result
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function list(?ListCategoriesQuery $query = null): Paginator
     {
@@ -80,7 +85,9 @@ final class Categories
      *
      * `GET /api/v2/categories/{id}` (getCategory)
      *
-     * @throws PayPossibleException
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function get(string $id): Category
     {

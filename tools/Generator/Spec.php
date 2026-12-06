@@ -14,6 +14,11 @@ final class Spec
 {
     private const string REF_PREFIX = '#/components/schemas/';
 
+    private const string RESPONSE_REF_PREFIX = '#/components/responses/';
+
+    /** The schema of a 400's field errors. */
+    private const string FIELD_ERRORS = 'ValidationErrors';
+
     private const array HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
     /** Schemas the runtime implements by hand. */
@@ -21,6 +26,12 @@ final class Spec
 
     /** @var array<string, array<mixed>> */
     private array $schemas = [];
+
+    /** @var array<string, array<mixed>> shared responses, by name */
+    private array $responses = [];
+
+    /** @var list<string> the values of the `ErrorCode` enum */
+    private array $errorCodes = [];
 
     /** @var list<Operation> */
     private array $operations = [];
@@ -37,6 +48,13 @@ final class Spec
         foreach (Json::mapAt($components, 'schemas', '#/components') as $name => $schema) {
             $name = (string) $name;
             $this->schemas[$name] = Json::map($schema, self::REF_PREFIX . $name);
+        }
+        foreach (Json::mapAt($components, 'responses', '#/components') as $name => $response) {
+            $name = (string) $name;
+            $this->responses[$name] = Json::map($response, self::RESPONSE_REF_PREFIX . $name);
+        }
+        if (isset($this->schemas['ErrorCode'])) {
+            $this->errorCodes = Json::stringList($this->schemas['ErrorCode'], 'enum', self::REF_PREFIX . 'ErrorCode');
         }
 
         foreach (Json::mapAt($document, 'paths', '#') as $path => $pathItem) {
@@ -250,16 +268,20 @@ final class Spec
         }
 
         $responses = [];
+        $errors = [];
         foreach (Json::mapAt($operation, 'responses', $where) as $status => $response) {
-            $status = (string) $status;
-            if (!str_starts_with($status, '2')) {
-                continue;
-            }
-            $response = Json::map($response, $where . ' ' . $status);
+            $status = (int) $status;
+            $response = $this->resolveResponse(Json::map($response, $where . ' ' . $status), $id);
             $content = isset($response['content']) ? Json::mapAt($response, 'content', $where) : [];
-            $responses[(int) $status] = isset($content['application/json'])
+            $schema = isset($content['application/json'])
                 ? Json::mapAt(Json::map($content['application/json'], $where), 'schema', $where)
                 : null;
+
+            if ($status >= 200 && $status < 300) {
+                $responses[$status] = $schema;
+            } elseif ($status >= 400) {
+                $errors[$status] = $this->readError($response, $schema, sprintf('%s %d', $id, $status));
+            }
         }
 
         return new Operation(
@@ -274,6 +296,56 @@ final class Spec
             queryParams: $queryParams,
             requestSchema: $requestSchema,
             responses: $responses,
+            errors: $errors,
         );
+    }
+
+    /**
+     * Follows a reference to a shared response, `#/components/responses/<name>`.
+     *
+     * @param array<mixed> $response
+     *
+     * @return array<mixed>
+     */
+    private function resolveResponse(array $response, string $id): array
+    {
+        $ref = $response['$ref'] ?? null;
+        if (!is_string($ref)) {
+            return $response;
+        }
+
+        $name = str_starts_with($ref, self::RESPONSE_REF_PREFIX) ? substr($ref, strlen(self::RESPONSE_REF_PREFIX)) : null;
+        if ($name === null || !isset($this->responses[$name])) {
+            throw new RuntimeException(sprintf('%s: unknown response "%s".', $id, $ref));
+        }
+
+        return $this->resolveResponse($this->responses[$name], $id);
+    }
+
+    /**
+     * What an error response can be: `ErrorResponse`s with the codes in its
+     * `x-error-codes`, and, when its schema is or includes ValidationErrors,
+     * field errors.
+     *
+     * @param array<mixed>      $response
+     * @param array<mixed>|null $schema
+     *
+     * @return array{codes: list<string>, fieldErrors: bool}
+     */
+    private function readError(array $response, ?array $schema, string $where): array
+    {
+        $codes = Json::stringList($response, 'x-error-codes', $where);
+        foreach ($codes as $code) {
+            if (!in_array($code, $this->errorCodes, true)) {
+                throw new RuntimeException(sprintf('%s: unknown error code "%s"; add it to the ErrorCode schema.', $where, $code));
+            }
+        }
+
+        $fieldErrors = in_array(self::FIELD_ERRORS, self::refsIn($schema), true);
+        if ($codes === [] && !$fieldErrors) {
+            throw new RuntimeException(sprintf('%s: documents no error codes or field errors.', $where));
+        }
+
+        return ['codes' => $codes, 'fieldErrors' => $fieldErrors];
     }
 }

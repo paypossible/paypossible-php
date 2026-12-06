@@ -22,7 +22,7 @@
 **Goal**: Each resource method documents the exceptions its spec responses can raise.
 **Success Criteria**: Unknown $ref or error code stops generation; regenerated src/ committed.
 **Tests**: Spec unit tests on in-memory documents; @throws of Leads::ping and Loans::createOrder.
-**Status**: Not Started
+**Status**: Complete
 
 ## Stage 4: Spec-driven error tests
 **Goal**: Shared examples tested once; every operation error response checked against ErrorCode.

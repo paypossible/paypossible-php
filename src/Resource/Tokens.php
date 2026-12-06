@@ -8,7 +8,13 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\AccountLockedException;
+use PayPossible\Exception\BadRequestException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\RateLimitedException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Token;
 use PayPossible\Request\TokenCreate;
@@ -45,7 +51,13 @@ final class Tokens
      * `POST /api/v2/token` (createToken)
      *
      * @param TokenCreate|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws AccountLockedException `account_locked`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws RateLimitedException `throttled`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function create(TokenCreate|array $body): Token
     {
@@ -74,7 +86,11 @@ final class Tokens
      * `POST /api/v2/token/refresh` (refreshToken)
      *
      * @param TokenInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function refresh(TokenInput|array $body): Token
     {
@@ -103,7 +119,11 @@ final class Tokens
      * `POST /api/v2/token/verify` (verifyToken)
      *
      * @param TokenInput|array<mixed> $body an array is sent as-is, for fields newer than this SDK
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws BadRequestException `parse_error`
+     * @throws UnsupportedMediaTypeException `unsupported_media_type`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function verify(TokenInput|array $body): Token
     {

@@ -8,7 +8,10 @@ declare(strict_types=1);
 
 namespace PayPossible\Resource;
 
+use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Exception\ServerException;
+use PayPossible\Exception\ValidationException;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Product;
@@ -50,7 +53,9 @@ final class Products
      *
      * @param ?ListProductsQuery $query filters, ordering and page size
      * @return Paginator<Product> the first page, already fetched; iterate for every result
-     * @throws PayPossibleException
+     * @throws ValidationException field errors; see errors()
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function list(?ListProductsQuery $query = null): Paginator
     {
@@ -80,7 +85,9 @@ final class Products
      *
      * `GET /api/v2/products/{id}` (getProduct)
      *
-     * @throws PayPossibleException
+     * @throws NotFoundException `not_found`
+     * @throws ServerException `server_error`
+     * @throws PayPossibleException any other failure, e.g. a network error
      */
     public function get(string $id): Product
     {

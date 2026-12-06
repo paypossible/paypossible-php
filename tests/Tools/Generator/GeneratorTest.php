@@ -80,6 +80,47 @@ final class GeneratorTest extends TestCase
         }
     }
 
+    public function testThrowsListsEachDocumentedErrorWithItsCodes(): void
+    {
+        self::assertSame([
+            'ValidationException field errors; see errors()',
+            'AuthenticationException `not_authenticated`, `authentication_failed`',
+            'TokenBlacklistedException `token_blacklisted`',
+            'AccountLockedException `account_locked`',
+            'PermissionDeniedException `csrf_failed`',
+            'TransitionNotAllowedException `transition_not_allowed`',
+            'NotFoundException `not_found`',
+            'ServerException `server_error`',
+            'PayPossibleException any other failure, e.g. a network error',
+        ], self::throwsOf('Leads', 'ping'));
+    }
+
+    public function testThrowsWithoutFieldErrors(): void
+    {
+        self::assertSame([
+            'BadRequestException `loan_declined`, `loan_locked`',
+            'AuthenticationException `not_authenticated`, `authentication_failed`',
+            'TokenBlacklistedException `token_blacklisted`',
+            'AccountLockedException `account_locked`',
+            'PermissionDeniedException `csrf_failed`',
+            'NotFoundException `not_found`',
+            'ServerException `server_error`',
+            'PayPossibleException any other failure, e.g. a network error',
+        ], self::throwsOf('Loans', 'createOrder'));
+    }
+
+    public function testThrowsGroupsCodesOfOneClass(): void
+    {
+        self::assertSame([
+            'ValidationException field errors; see errors()',
+            'BadRequestException `parse_error`',
+            'NotFoundException `not_found`, `as_low_as_unavailable`',
+            'UnsupportedMediaTypeException `unsupported_media_type`',
+            'ServerException `server_error`',
+            'PayPossibleException any other failure, e.g. a network error',
+        ], self::throwsOf('Merchants', 'asLowAs'));
+    }
+
     public function testRedactsExactlyTheSensitiveFields(): void
     {
         $redacted = [];
@@ -158,6 +199,21 @@ final class GeneratorTest extends TestCase
         $this->expectExceptionMessage('removedOperation');
 
         (new Generator(Spec::fromFile(self::ROOT . '/spec/openapi.json'), $names))->generate();
+    }
+
+    /**
+     * The `@throws` tags of a generated resource method, without the tag.
+     *
+     * @return list<string>
+     */
+    private static function throwsOf(string $resource, string $method): array
+    {
+        $file = self::files()['Resource/' . $resource . '.php'];
+        $pattern = sprintf('~/\*\*((?:(?!\*/).)*)\*/\s*public function %s\(~s', preg_quote($method, '~'));
+        self::assertSame(1, preg_match($pattern, $file, $docblock), sprintf('%s::%s not found.', $resource, $method));
+        preg_match_all('~@throws (.+)$~m', $docblock[1], $matches);
+
+        return array_map(trim(...), $matches[1]);
     }
 
     /**
