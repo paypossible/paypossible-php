@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PayPossible\Exception;
 
+use PayPossible\Enum\ErrorCode;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
@@ -34,6 +35,31 @@ class ApiException extends RuntimeException implements PayPossibleException
     public function statusCode(): int
     {
         return $this->response->getStatusCode();
+    }
+
+    /**
+     * Whether the error's code is any of the given ones.
+     *
+     *     if ($e->is(ErrorCode::LoanDeclined, ErrorCode::LoanLocked)) { … }
+     */
+    public function is(ErrorCode|string ...$codes): bool
+    {
+        foreach ($codes as $code) {
+            if ($this->errorCode === ($code instanceof ErrorCode ? $code->value : $code)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The error code as an enum; null when there was none, or it was added to
+     * the API after this SDK version (see $errorCode for the raw string).
+     */
+    public function knownErrorCode(): ?ErrorCode
+    {
+        return $this->errorCode === null ? null : ErrorCode::tryFrom($this->errorCode);
     }
 
     private static function buildMessage(

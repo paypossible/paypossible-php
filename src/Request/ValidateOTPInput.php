@@ -10,6 +10,7 @@ namespace PayPossible\Request;
 
 use JsonSerializable;
 use PayPossible\Enum\OTPChannel;
+use PayPossible\Support\Redact;
 
 /**
  * The one-time passcode the customer received.
@@ -34,5 +35,17 @@ final readonly class ValidateOTPInput implements JsonSerializable
             'channel' => $this->channel,
             'code' => $this->code,
         ];
+    }
+
+    /**
+     * Hides $code from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'code' => Redact::value($this->code),
+        ]);
     }
 }

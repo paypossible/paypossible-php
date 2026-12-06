@@ -6,6 +6,7 @@ namespace PayPossible\Tools\Generator;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use PayPossible\Support\FieldRequirements;
 use PayPossible\Support\Hydrator;
 use PayPossible\Support\Money;
 use PayPossible\Support\Omit;
@@ -24,6 +25,9 @@ final class TypeMapper
     public const string MODEL_NS = 'PayPossible\Model';
     public const string REQUEST_NS = 'PayPossible\Request';
     public const string QUERY_NS = 'PayPossible\Query';
+
+    /** Free-form objects mapping application fields to whether they're required. */
+    private const array FIELD_REQUIREMENTS = ['ping_fields', 'apply_fields'];
 
     /** @var array<string, array{values: list<string>, description: string, ordering: bool}> */
     private array $inlineEnums = [];
@@ -189,9 +193,17 @@ final class TypeMapper
             'integer' => new BaseType(['int'], null, 'int'),
             'boolean' => new BaseType(['bool'], null, 'bool'),
             'array' => $this->arrayType(Json::mapAt($schema, 'items', $key), $context, $key),
-            'object' => isset($schema['properties'])
-                ? throw new RuntimeException(sprintf('%s: inline objects are only supported as money inputs.', $key))
-                : new BaseType(['array'], ['array<mixed>'], 'map'),
+            'object' => match (true) {
+                isset($schema['properties']) => throw new RuntimeException(sprintf('%s: inline objects are only supported as money inputs.', $key)),
+                $context === 'model' && in_array($key, self::FIELD_REQUIREMENTS, true) => new BaseType(
+                    [FieldRequirements::class],
+                    null,
+                    'object',
+                    'FieldRequirements::fromArray(...)',
+                    [FieldRequirements::class],
+                ),
+                default => new BaseType(['array'], ['array<mixed>'], 'map'),
+            },
             null => new BaseType(['mixed'], null, 'mixed'),
             default => throw new RuntimeException(sprintf('%s: unsupported type "%s".', $key, is_string($type) ? $type : get_debug_type($type))),
         };

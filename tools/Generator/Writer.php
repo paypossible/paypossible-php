@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PayPossible\Tools\Generator;
 
+use Nette\PhpGenerator\ClassType;
 use Nette\PhpGenerator\PhpFile;
 use Nette\PhpGenerator\PhpNamespace;
 
@@ -61,6 +62,37 @@ final class Writer
         $parts = array_map(TypeMapper::short(...), explode('|', ltrim($field->type, '?')));
 
         return ($nullable ? '?' : '') . implode('|', $parts);
+    }
+
+    /**
+     * Adds __debugInfo() hiding the class's sensitive fields, if it has any.
+     *
+     * @param list<Field> $fields
+     *
+     * @return bool whether the method was added (the class then needs Redact)
+     */
+    public static function addDebugInfo(ClassType $class, string $schemaName, array $fields): bool
+    {
+        $sensitive = array_values(array_filter($fields, static fn(Field $field): bool => Sensitive::is($schemaName, $field->key)));
+        if ($sensitive === []) {
+            return false;
+        }
+
+        $lines = ['return array_replace(get_object_vars($this), ['];
+        foreach ($sensitive as $field) {
+            $lines[] = sprintf("    '%1\$s' => Redact::value(\$this->%1\$s),", $field->name);
+        }
+        $lines[] = ']);';
+
+        $method = $class->addMethod('__debugInfo')->setReturnType('array');
+        $method->addComment(implode("\n", [
+            'Hides ' . implode(', ', array_map(static fn(Field $field): string => '$' . $field->name, $sensitive)) . ' from var_dump(), print_r() and debuggers.',
+            '',
+            '@return array<mixed>',
+        ]));
+        $method->setBody(implode("\n", $lines));
+
+        return true;
     }
 
     /**

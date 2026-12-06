@@ -110,12 +110,27 @@ final class TypeMapperTest extends TestCase
 
     public function testFreeFormObjectAndAnyValueInModel(): void
     {
-        $map = $this->mapper->modelField('Thing', 'ping_fields', ['type' => 'object'], true);
+        $map = $this->mapper->modelField('Thing', 'sdk_data', ['type' => 'object'], true);
         $any = $this->mapper->modelField('Thing', 'errors', ['anyOf' => [[], self::NULL]], true);
 
         self::assertSame('array<mixed>', $map->docType);
         self::assertSame('mixed', $any->type);
         self::assertSame("Hydrator::mixed(\$data, 'errors')", $any->hydrate);
+    }
+
+    public function testRequiredFieldMapsBecomeFieldRequirements(): void
+    {
+        $ping = $this->mapper->modelField('Thing', 'ping_fields', ['type' => 'object'], true);
+        $apply = $this->mapper->modelField('Thing', 'apply_fields', ['type' => 'object'], true);
+
+        self::assertSame('PayPossible\Support\FieldRequirements', $ping->type);
+        self::assertSame("Hydrator::object(\$data, 'ping_fields', 'Thing', FieldRequirements::fromArray(...))", $ping->hydrate);
+        self::assertSame('PayPossible\Support\FieldRequirements', $apply->type);
+    }
+
+    public function testRequiredFieldMapNamesOnlyApplyToResponses(): void
+    {
+        self::assertSame('array|PayPossible\Support\Omit', $this->mapper->requestField('ping_fields', ['type' => 'object'], false)->type);
     }
 
     public function testUnionOfEnumsInModelIsString(): void

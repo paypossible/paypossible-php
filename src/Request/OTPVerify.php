@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace PayPossible\Request;
 
 use JsonSerializable;
+use PayPossible\Support\Redact;
 
 /**
  * The passcode the user received.
@@ -30,5 +31,17 @@ final readonly class OTPVerify implements JsonSerializable
         return [
             'code' => $this->code,
         ];
+    }
+
+    /**
+     * Hides $code from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'code' => Redact::value($this->code),
+        ]);
     }
 }

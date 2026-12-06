@@ -10,6 +10,7 @@ namespace PayPossible\Request;
 
 use JsonSerializable;
 use PayPossible\Support\Omit;
+use PayPossible\Support\Redact;
 
 /**
  * The current user's details. `email`, `first_name` and `last_name` are
@@ -47,5 +48,18 @@ final readonly class UserReplace implements JsonSerializable
             'password' => $this->password,
             'current_password' => $this->currentPassword,
         ];
+    }
+
+    /**
+     * Hides $password, $currentPassword from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'password' => Redact::value($this->password),
+            'currentPassword' => Redact::value($this->currentPassword),
+        ]);
     }
 }

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace PayPossible\Model;
 
 use PayPossible\Support\Hydrator;
+use PayPossible\Support\Redact;
 
 /**
  * A JSON Web Token.
@@ -36,5 +37,17 @@ final readonly class Token
             token: Hydrator::string($data, 'token', 'Token'),
             extra: Hydrator::extra($data, self::FIELDS),
         );
+    }
+
+    /**
+     * Hides $token from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'token' => Redact::value($this->token),
+        ]);
     }
 }

@@ -135,8 +135,25 @@ Request bodies accept either the typed request object or a plain `array` (escape
 **Status**: Complete
 
 ### Stage 3: Conformance and polish of the generated surface
-**Goal**: Hydrate **every response example in the spec** into its model; serialize request examples; `__debugInfo` redaction of `ssn`, `account_number` and login-token URLs; typed `ErrorCode`/`FieldErrorCode` accessors on exceptions (raw strings until now). Tests read examples with `tests/Fixtures/SpecExamples.php`.
-**Status**: Not Started
+**Goal**: Prove the generated SDK matches the API's own documentation, and finish debug-output redaction, typed error codes and `FieldRequirements`.
+**Done**:
+- **Conformance** (`tests/Conformance/`, examples via `tests/Fixtures/SpecExamples.php`):
+  - All **86 success examples** go through their resource method on a mock client. Each must hit the documented method and path, and the result must have no unknown fields (`$extra`) and no enum value missing from its enum (`ModelInspector`).
+  - All **769 error examples** map to the right exception, with a known `ErrorCode` or, for field errors, only known `FieldErrorCode`s.
+  - All **3 webhook examples** hydrate `StatusWebhook` cleanly.
+  - `ModelInspectorTest` proves the checks can fail. Dropping a field from a generated model was confirmed to fail the suite.
+- **Finding:** the spec has **no request-body examples**, so the planned request round-trip isn't possible from it. Requests are covered by `TypeMapperTest`, `GeneratedCodeTest` and Stage 4's per-operation tests.
+- **Redaction:**
+  - `tools/Generator/Sensitive.php` marks fields sensitive by name in any schema (`ssn`, `password`, `current_password`, `account_number`, `cvv`, `token`, `app_url`, `apply_url`, `order_url`) or by `Schema.field` (`DebitCardInput.number`, `OTPVerify.code`, `ValidateOTPInput.code`).
+  - Those classes get a generated `__debugInfo()` using `Support\Redact`: `null`/`Omit` stay visible, values become `[redacted]`.
+  - Scope: `var_dump`, `print_r`, debuggers and VarDumper. Not `json_encode` (requests must send the value) and not `var_export`.
+  - `GeneratorTest` pins the exact list of 31 redacted fields.
+- **Typed error codes:**
+  - `ApiException::is(ErrorCode|string ...)` and `knownErrorCode(): ?ErrorCode`.
+  - `FieldError::is(FieldErrorCode|string ...)` and `knownCode()` (an unknown code → `FieldErrorCode::Invalid`, per the API's guidance).
+  - `FieldErrors::hasCode($code, ?$path)`.
+- **`Support\FieldRequirements`** (`requires('personal.ssn')`, `paths()`, `section()`, `isEmpty()`) types `ping_fields`/`apply_fields` on `MerchantSearchResult`, `OfferDetail` and `OfferDetailWithTask`.
+**Status**: Complete
 
 ### Stage 4: Resources, JWT lifecycle, tasks, webhooks
 **Goal**: Generated resource classes wired into `PayPossible`; `JwtAuth` (login via `createToken`, `fromOtp()` via `verifyOtp`, proactive + one reactive refresh via `refreshToken`, `onRefresh` hook, no refresh on `token_blacklisted`/`refresh_expired`/`account_locked`); `tasks->wait()`; `StatusWebhookParser`.

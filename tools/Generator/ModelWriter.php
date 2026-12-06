@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PayPossible\Tools\Generator;
 
 use Nette\PhpGenerator\PhpFile;
+use PayPossible\Support\Redact;
 
 /**
  * Writes response models: readonly classes built from decoded JSON.
@@ -52,6 +53,10 @@ final class ModelWriter
         $fromArray->addComment('@param array<mixed> $data the decoded JSON object');
         $fromArray->addParameter('data')->setType('array');
         $fromArray->setBody(self::constructorCall($fields));
+
+        if (Writer::addDebugInfo($class, $schemaName, $fields)) {
+            Writer::import($namespace, [Redact::class]);
+        }
 
         return $file;
     }

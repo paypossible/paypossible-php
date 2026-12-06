@@ -15,6 +15,7 @@ use PayPossible\Enum\LeadStatus;
 use PayPossible\Enum\LoanPurpose;
 use PayPossible\Support\Hydrator;
 use PayPossible\Support\Money;
+use PayPossible\Support\Redact;
 
 /**
  * An application for financing, with the applicant's details. With the background task this action queued.
@@ -164,5 +165,18 @@ final readonly class LeadDetailWithTask
             taskId: Hydrator::nullableString($data, 'task_id', 'LeadDetailWithTask'),
             extra: Hydrator::extra($data, self::FIELDS),
         );
+    }
+
+    /**
+     * Hides $token, $appUrl from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'token' => Redact::value($this->token),
+            'appUrl' => Redact::value($this->appUrl),
+        ]);
     }
 }

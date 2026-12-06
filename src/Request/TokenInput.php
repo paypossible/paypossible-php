@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace PayPossible\Request;
 
 use JsonSerializable;
+use PayPossible\Support\Redact;
 
 /**
  * A JWT to refresh or check.
@@ -30,5 +31,17 @@ final readonly class TokenInput implements JsonSerializable
         return [
             'token' => $this->token,
         ];
+    }
+
+    /**
+     * Hides $token from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'token' => Redact::value($this->token),
+        ]);
     }
 }

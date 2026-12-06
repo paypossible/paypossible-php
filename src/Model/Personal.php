@@ -11,6 +11,7 @@ namespace PayPossible\Model;
 use DateTimeImmutable;
 use PayPossible\Enum\EducationLevel;
 use PayPossible\Support\Hydrator;
+use PayPossible\Support\Redact;
 
 /**
  * The applicant. `ssn` is only given to some callers; `has_ssn` says
@@ -85,5 +86,17 @@ final readonly class Personal
             educationLevel: Hydrator::nullableEnum($data, 'education_level', 'Personal', EducationLevel::class),
             extra: Hydrator::extra($data, self::FIELDS),
         );
+    }
+
+    /**
+     * Hides $ssn from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'ssn' => Redact::value($this->ssn),
+        ]);
     }
 }

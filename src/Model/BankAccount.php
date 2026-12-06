@@ -11,6 +11,7 @@ namespace PayPossible\Model;
 use PayPossible\Enum\BankAccountType;
 use PayPossible\Enum\PaymentMethod;
 use PayPossible\Support\Hydrator;
+use PayPossible\Support\Redact;
 
 /**
  * The applicant's bank account. Some callers only get the last 4
@@ -65,5 +66,17 @@ final readonly class BankAccount
             debitBin: Hydrator::nullableString($data, 'debit_bin', 'BankAccount'),
             extra: Hydrator::extra($data, self::FIELDS),
         );
+    }
+
+    /**
+     * Hides $accountNumber from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'accountNumber' => Redact::value($this->accountNumber),
+        ]);
     }
 }

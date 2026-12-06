@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PayPossible\Tests\Http;
 
 use DateTimeImmutable;
+use PayPossible\Enum\ErrorCode;
 use PayPossible\Exception\AccountLockedException;
 use PayPossible\Exception\ApiException;
 use PayPossible\Exception\AuthenticationException;
@@ -108,6 +109,31 @@ final class ErrorMapperTest extends TestCase
 
         self::assertSame(PermissionDeniedException::class, $exception::class);
         self::assertSame('brand_new_code', $exception->errorCode);
+    }
+
+    public function testIsMatchesEnumOrStringCodes(): void
+    {
+        $exception = ErrorMapper::fromResponse(
+            Http::request('POST', '/api/v2/loans/abc/create-order'),
+            Http::json(400, []),
+            ['detail' => 'The loan was declined.', 'code' => 'loan_declined'],
+        );
+
+        self::assertTrue($exception->is(ErrorCode::LoanDeclined));
+        self::assertTrue($exception->is(ErrorCode::LoanLocked, 'loan_declined'));
+        self::assertFalse($exception->is(ErrorCode::LoanLocked));
+        self::assertSame(ErrorCode::LoanDeclined, $exception->knownErrorCode());
+    }
+
+    public function testKnownErrorCodeIsNullForUnknownOrMissingCodes(): void
+    {
+        $unknown = ErrorMapper::fromResponse(Http::request(), Http::json(403, []), ['detail' => 'New.', 'code' => 'brand_new_code']);
+        $missing = ErrorMapper::fromResponse(Http::request(), Http::raw(502), null);
+
+        self::assertNull($unknown->knownErrorCode());
+        self::assertTrue($unknown->is('brand_new_code'));
+        self::assertNull($missing->knownErrorCode());
+        self::assertFalse($missing->is(ErrorCode::ServerError));
     }
 
     public function testNonJsonErrorUsesReasonPhrase(): void

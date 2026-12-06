@@ -7,6 +7,7 @@ namespace PayPossible\Exception;
 use ArrayIterator;
 use Countable;
 use IteratorAggregate;
+use PayPossible\Enum\FieldErrorCode;
 use Traversable;
 
 /**
@@ -51,6 +52,21 @@ final class FieldErrors implements IteratorAggregate, Countable
     public function has(string $path): bool
     {
         return isset($this->errors[$path]);
+    }
+
+    /**
+     * Whether any field (or the field at $path) has an error with this code.
+     */
+    public function hasCode(FieldErrorCode|string $code, ?string $path = null): bool
+    {
+        $errors = $path === null ? array_merge(...array_values($this->errors)) : $this->get($path);
+        foreach ($errors as $error) {
+            if ($error->is($code)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

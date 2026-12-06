@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace PayPossible\Request;
 
 use JsonSerializable;
+use PayPossible\Support\Redact;
 
 /**
  * A login with a username or email address and a password.
@@ -33,5 +34,17 @@ final readonly class TokenCreate implements JsonSerializable
             'username' => $this->username,
             'password' => $this->password,
         ];
+    }
+
+    /**
+     * Hides $password from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'password' => Redact::value($this->password),
+        ]);
     }
 }

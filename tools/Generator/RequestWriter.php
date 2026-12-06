@@ -8,6 +8,7 @@ use JsonSerializable;
 use Nette\PhpGenerator\Literal;
 use Nette\PhpGenerator\PhpFile;
 use PayPossible\Support\Hydrator;
+use PayPossible\Support\Redact;
 
 /**
  * Writes request bodies: readonly classes that serialize to the JSON the
@@ -73,6 +74,10 @@ final class RequestWriter
             $fromArray->addParameter('data')->setType('array');
             $fromArray->setBody(ModelWriter::constructorCall($responseFields, false));
             $uses[] = Hydrator::class;
+        }
+
+        if (Writer::addDebugInfo($class, $schemaName, $fields)) {
+            $uses[] = Redact::class;
         }
 
         Writer::import($namespace, array_values(array_unique($uses)));

@@ -12,6 +12,7 @@ use DateTimeImmutable;
 use PayPossible\Enum\OrderStatus;
 use PayPossible\Support\Hydrator;
 use PayPossible\Support\Money;
+use PayPossible\Support\Redact;
 
 /**
  * An order with its items and available actions.
@@ -153,5 +154,17 @@ final readonly class OrderDetail
             actions: Hydrator::object($data, 'actions', 'OrderDetail', OrderActions::fromArray(...)),
             extra: Hydrator::extra($data, self::FIELDS),
         );
+    }
+
+    /**
+     * Hides $orderUrl from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'orderUrl' => Redact::value($this->orderUrl),
+        ]);
     }
 }

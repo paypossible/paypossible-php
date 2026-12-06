@@ -10,6 +10,7 @@ namespace PayPossible\Request;
 
 use JsonSerializable;
 use PayPossible\Support\Omit;
+use PayPossible\Support\Redact;
 
 /**
  * A new account.
@@ -46,5 +47,17 @@ final readonly class UserCreate implements JsonSerializable
             'password' => $this->password,
             'settings' => $this->settings,
         ];
+    }
+
+    /**
+     * Hides $password from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'password' => Redact::value($this->password),
+        ]);
     }
 }

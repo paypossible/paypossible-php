@@ -13,6 +13,7 @@ use JsonSerializable;
 use PayPossible\Enum\EducationLevel;
 use PayPossible\Enum\USState;
 use PayPossible\Support\Omit;
+use PayPossible\Support\Redact;
 
 /**
  * The applicant of a new lead: names and email are required.
@@ -67,5 +68,18 @@ final readonly class NewPersonalInput implements JsonSerializable
             'education_level' => $this->educationLevel,
             'password' => $this->password,
         ];
+    }
+
+    /**
+     * Hides $ssn, $password from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'ssn' => Redact::value($this->ssn),
+            'password' => Redact::value($this->password),
+        ]);
     }
 }

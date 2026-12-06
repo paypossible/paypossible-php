@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace PayPossible\Request;
 
 use JsonSerializable;
+use PayPossible\Support\Redact;
 
 /**
  * What the lender's SDK reported when the customer finished.
@@ -36,5 +37,17 @@ final readonly class SDKCallbackInput implements JsonSerializable
             'status' => $this->status,
             'token' => $this->token,
         ];
+    }
+
+    /**
+     * Hides $token from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'token' => Redact::value($this->token),
+        ]);
     }
 }

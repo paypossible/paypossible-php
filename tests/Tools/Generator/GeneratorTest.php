@@ -13,6 +13,7 @@ use PayPossible\Tools\Generator\Operation;
 use PayPossible\Tools\Generator\QueryWriter;
 use PayPossible\Tools\Generator\RequestWriter;
 use PayPossible\Tools\Generator\ResourceWriter;
+use PayPossible\Tools\Generator\Sensitive;
 use PayPossible\Tools\Generator\Spec;
 use PayPossible\Tools\Generator\TypeMapper;
 use PayPossible\Tools\Generator\Writer;
@@ -36,6 +37,7 @@ use RuntimeException;
 #[CoversClass(QueryWriter::class)]
 #[CoversClass(ResourceWriter::class)]
 #[CoversClass(ClientWriter::class)]
+#[CoversClass(Sensitive::class)]
 final class GeneratorTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../..';
@@ -76,6 +78,52 @@ final class GeneratorTest extends TestCase
             self::assertStringContainsString(sprintf('public function %s(', $method), $file, $operation->id);
             self::assertStringContainsString(sprintf('(%s)', $operation->id), $file, $operation->id);
         }
+    }
+
+    public function testRedactsExactlyTheSensitiveFields(): void
+    {
+        $redacted = [];
+        foreach (self::files() as $path => $contents) {
+            preg_match_all('/Redact::value\(\$this->(\w+)\)/', $contents, $matches);
+            foreach ($matches[1] as $property) {
+                $redacted[] = basename($path, '.php') . '.' . $property;
+            }
+        }
+        sort($redacted);
+
+        self::assertSame([
+            'BankAccount.accountNumber',
+            'BankAccountInput.accountNumber',
+            'DebitCardInput.cvv',
+            'DebitCardInput.number',
+            'DebitCardInput.token',
+            'LeadDetail.appUrl',
+            'LeadDetail.token',
+            'LeadDetailWithTask.appUrl',
+            'LeadDetailWithTask.token',
+            'NewPersonalInput.password',
+            'NewPersonalInput.ssn',
+            'OTPToken.token',
+            'OTPVerify.code',
+            'OfferDetail.applyUrl',
+            'OfferDetailWithTask.applyUrl',
+            'OrderDetail.orderUrl',
+            'OrderDetailWithTask.orderUrl',
+            'PasswordInput.password',
+            'Personal.ssn',
+            'PersonalInput.password',
+            'PersonalInput.ssn',
+            'SDKCallbackInput.token',
+            'Token.token',
+            'TokenCreate.password',
+            'TokenInput.token',
+            'UserCreate.password',
+            'UserReplace.currentPassword',
+            'UserReplace.password',
+            'UserUpdate.currentPassword',
+            'UserUpdate.password',
+            'ValidateOTPInput.code',
+        ], $redacted);
     }
 
     public function testUnmappedOperationFails(): void

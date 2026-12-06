@@ -12,8 +12,10 @@ use DateTimeImmutable;
 use PayPossible\Enum\LoanType;
 use PayPossible\Enum\OfferStatus;
 use PayPossible\Enum\TermUnit;
+use PayPossible\Support\FieldRequirements;
 use PayPossible\Support\Hydrator;
 use PayPossible\Support\Money;
+use PayPossible\Support\Redact;
 
 /**
  * A lender's offer of financing, with how to take it up.
@@ -119,7 +121,7 @@ final readonly class OfferDetail
      * @param mixed $errors Problems the lender reported, if any.
      * @param list<OfferDocument> $documents Disclosures and agreements.
      * @param ?string $applyUrl Where the applicant applies. While the offer is `offered`, includes the applicant's login token when the caller is the applicant, staff or an admin of the merchant's business.
-     * @param array<mixed> $applyFields Fields needed to apply, as in `searchMerchant`'s `apply_fields`.
+     * @param FieldRequirements $applyFields Fields needed to apply, as in `searchMerchant`'s `apply_fields`.
      * @param OfferActions $actions What the caller may do now.
      * @param array<mixed> $extra JSON fields this SDK version doesn't know
      */
@@ -170,7 +172,7 @@ final readonly class OfferDetail
         public mixed $errors,
         public array $documents,
         public ?string $applyUrl,
-        public array $applyFields,
+        public FieldRequirements $applyFields,
         public OfferActions $actions,
         public array $extra = [],
     ) {}
@@ -227,9 +229,21 @@ final readonly class OfferDetail
             errors: Hydrator::mixed($data, 'errors'),
             documents: Hydrator::objectList($data, 'documents', 'OfferDetail', OfferDocument::fromArray(...)),
             applyUrl: Hydrator::nullableString($data, 'apply_url', 'OfferDetail'),
-            applyFields: Hydrator::map($data, 'apply_fields', 'OfferDetail'),
+            applyFields: Hydrator::object($data, 'apply_fields', 'OfferDetail', FieldRequirements::fromArray(...)),
             actions: Hydrator::object($data, 'actions', 'OfferDetail', OfferActions::fromArray(...)),
             extra: Hydrator::extra($data, self::FIELDS),
         );
+    }
+
+    /**
+     * Hides $applyUrl from var_dump(), print_r() and debuggers.
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_replace(get_object_vars($this), [
+            'applyUrl' => Redact::value($this->applyUrl),
+        ]);
     }
 }

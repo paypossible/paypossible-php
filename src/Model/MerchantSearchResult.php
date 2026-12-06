@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace PayPossible\Model;
 
 use PayPossible\Enum\LoanPurpose;
+use PayPossible\Support\FieldRequirements;
 use PayPossible\Support\Hydrator;
 
 /**
@@ -43,8 +44,8 @@ final readonly class MerchantSearchResult
      * @param LoanPurpose|string $loanType Default purpose of financing.
      * @param bool $selectableLoanType Whether applicants may choose the financing purpose.
      * @param bool $selectableProduct Whether applicants may choose a product.
-     * @param array<mixed> $pingFields The application fields the merchant's lenders need to pre-qualify an applicant: field name → `true` if required, or a nested object for grouped fields (e.g. `personal`). Empty if the merchant has no active lending programs.
-     * @param array<mixed> $applyFields The fields needed to apply for an offer, in the same form as `ping_fields`.
+     * @param FieldRequirements $pingFields The application fields the merchant's lenders need to pre-qualify an applicant: field name → `true` if required, or a nested object for grouped fields (e.g. `personal`). Empty if the merchant has no active lending programs.
+     * @param FieldRequirements $applyFields The fields needed to apply for an offer, in the same form as `ping_fields`.
      * @param array<mixed> $extra JSON fields this SDK version doesn't know
      */
     public function __construct(
@@ -58,8 +59,8 @@ final readonly class MerchantSearchResult
         public LoanPurpose|string $loanType,
         public bool $selectableLoanType,
         public bool $selectableProduct,
-        public array $pingFields,
-        public array $applyFields,
+        public FieldRequirements $pingFields,
+        public FieldRequirements $applyFields,
         public array $extra = [],
     ) {}
 
@@ -79,8 +80,8 @@ final readonly class MerchantSearchResult
             loanType: Hydrator::enum($data, 'loan_type', 'MerchantSearchResult', LoanPurpose::class),
             selectableLoanType: Hydrator::bool($data, 'selectable_loan_type', 'MerchantSearchResult'),
             selectableProduct: Hydrator::bool($data, 'selectable_product', 'MerchantSearchResult'),
-            pingFields: Hydrator::map($data, 'ping_fields', 'MerchantSearchResult'),
-            applyFields: Hydrator::map($data, 'apply_fields', 'MerchantSearchResult'),
+            pingFields: Hydrator::object($data, 'ping_fields', 'MerchantSearchResult', FieldRequirements::fromArray(...)),
+            applyFields: Hydrator::object($data, 'apply_fields', 'MerchantSearchResult', FieldRequirements::fromArray(...)),
             extra: Hydrator::extra($data, self::FIELDS),
         );
     }

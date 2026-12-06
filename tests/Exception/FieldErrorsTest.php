@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PayPossible\Tests\Exception;
 
+use PayPossible\Enum\FieldErrorCode;
 use PayPossible\Exception\FieldError;
 use PayPossible\Exception\FieldErrors;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -115,6 +116,35 @@ final class FieldErrorsTest extends TestCase
     public function testAllReturnsTheMap(): void
     {
         self::assertSame(['personal.ssn', 'non_field_errors'], array_keys(self::documentedExample()->all()));
+    }
+
+    public function testHasCodeAnywhereOrAtAPath(): void
+    {
+        $errors = self::documentedExample();
+
+        self::assertTrue($errors->hasCode(FieldErrorCode::NeedOneOf));
+        self::assertTrue($errors->hasCode('required', 'personal.ssn'));
+        self::assertFalse($errors->hasCode(FieldErrorCode::Required, 'non_field_errors'));
+        self::assertFalse($errors->hasCode(FieldErrorCode::PoBox));
+        self::assertFalse((new FieldErrors([]))->hasCode(FieldErrorCode::Required));
+    }
+
+    public function testFieldErrorIsMatchesEnumOrString(): void
+    {
+        $error = new FieldError('po_box', 'The address may not be a P.O. box.');
+
+        self::assertTrue($error->is(FieldErrorCode::PoBox));
+        self::assertTrue($error->is('required', 'po_box'));
+        self::assertFalse($error->is(FieldErrorCode::Required));
+        self::assertSame(FieldErrorCode::PoBox, $error->knownCode());
+    }
+
+    public function testUnknownFieldErrorCodeIsTreatedAsInvalid(): void
+    {
+        $error = new FieldError('brand_new_rule', 'Something new.');
+
+        self::assertSame(FieldErrorCode::Invalid, $error->knownCode());
+        self::assertSame('brand_new_rule', $error->code);
     }
 
     public function testNonArrayBodyGivesNoErrors(): void
