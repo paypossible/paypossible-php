@@ -2,7 +2,7 @@
 
 ## Context
 
-`openapi.json` (OpenAPI 3.1, 939 KB) describes the **PayPossible V2 API**: 74 operations across 20 tags, 222 component schemas, one webhook (`statusChanged`). The repo is empty apart from the spec. The goal is a modern, idiomatic PHP SDK (Composer package `paypossible/sdk`, namespace `PayPossible\`, MIT licence; the GitHub repo can stay `paypossible-php`) that supports **Token** and **JWT** auth, is fully typed, and stays easy to regenerate as the spec grows (the spec promises additive changes only).
+`spec/openapi.json` (OpenAPI 3.1, 939 KB; committed, kept out of the dist package) describes the **PayPossible V2 API**: 74 operations across 20 tags, 222 component schemas, one webhook (`statusChanged`). The repo is empty apart from the spec. The goal is a modern, idiomatic PHP SDK (Composer package `paypossible/sdk`, namespace `PayPossible\`, MIT licence; the GitHub repo can stay `paypossible-php`) that supports **Token** and **JWT** auth, is fully typed, and stays easy to regenerate as the spec grows (the spec promises additive changes only).
 
 **Decisions made (from Q&A):** PHP **8.3+** · **PSR-18/PSR-17 + php-http/discovery** · **in-repo generator, output committed** · **JWT auto-refresh** with login helpers.
 
@@ -21,7 +21,7 @@
 | 5 | **Forward-compatible enums** — "ignore fields you don't recognise"; new `FieldErrorCode`s may appear ("treat an unknown one like `invalid`"). | Backed enums for all enum schemas; hydration uses `tryFrom()`: a known value becomes the enum, an unknown one stays a raw `string` (response property type e.g. `LeadStatus|string`). `FieldError::code()` maps unknown → `FieldErrorCode::Invalid` but exposes `rawCode`. Unknown JSON keys are ignored (kept in `$extra` array on models for debugging). |
 | 6 | **Nullable everywhere** via `anyOf: [X, {type:null}]` (1456 uses); response props are all `required` but often nullable. | Generator maps `anyOf[X,null]` → `?X`. Required+nullable response props are non-optional `?X`. |
 | 7 | **List vs detail vs with-task variants**: `Lead` ⊂ `LeadDetail` ⊂ `LeadDetailWithTask` (adds `task_id`). Same for Offer/Loan/Order. Lists omit expensive fields (`actions`, applicant details, `apply_url`…). | Generate each as its own `final readonly` class (no inheritance — readonly class inheritance across many levels hurts clarity). Shared interfaces (`LeadLike`) only if needed. `*WithTask` classes expose `?string $taskId`. |
-| 8 | **Two 400 shapes**: field-error bodies (`*Errors` schemas, nested objects, lists aligned per item with `{}` for clean items) **or** `ErrorResponse` (`parse_error`, `loan_declined`, `loan_locked`). | Response handler: body with string `detail` + `code` → `ErrorResponse`; else → `ValidationException` wrapping a navigable `FieldErrors` tree (`$e->errors()->get('personal.ssn')`, `->forItem('items', 2)`, `->nonField()`). Kept generic (not per-schema classes) — per-op `*Errors` schemas only used by tests. |
+| 8 | **Two 400 shapes**: field-error bodies (`*Errors` schemas, nested objects, lists aligned per item with `{}` for clean items) **or** `ErrorResponse` (`parse_error`, `loan_declined`, `loan_locked`). | Response handler: body with string `detail` + `code` → `ErrorResponse`; else → `ValidationException` wrapping a navigable `FieldErrors` tree (`$e->errors()->get('personal.ssn')`, `->get('items.2.price')`, `->nonField()`). Kept generic (not per-schema classes) — per-op `*Errors` schemas only used by tests. |
 | 9 | **Stable error codes** (`ErrorCode`, 16 values) per status; `x-error-codes` list per response. | Exception hierarchy by status, each carrying `ErrorCode`, `detail`, PSR-7 request/response. Branch on code, never detail. |
 | 10 | **429 `Retry-After`**, **405 `Allow`**, **401 `WWW-Authenticate`** headers. | `RateLimitedException::retryAfter(): ?int`; `MethodNotAllowedException::allowed(): list<string>`. Optional retry middleware honouring `Retry-After` (off by default). |
 | 11 | **Pagination**: cursor-based; `next`/`previous` are **absolute URLs** carrying filters; `count`/`count_capped` only when `count=true` on first page; `page_size` 1–100 (default 50); cursor bound to `ordering`. | `Page<T>` (readonly: results, next, previous, count, countCapped) + `Paginator` with `->pages()` / `->items()` generators that follow `next` verbatim (validated same host as base URI). |
@@ -55,8 +55,9 @@ src/
   Http/
     Transport.php                 # builds PSR-7 requests, sends via PSR-18, maps errors
     QueryEncoder.php              # repeated keys, true/false, DateTime → ISO 8601
-    JsonSerializer.php            # Omit-aware; Money/enums/DateTime → JSON
-    ResponseHandler.php           # status → model | exception
+    JsonEncoder.php               # Omit-aware; Money/enums/DateTime → JSON; empty object → {}
+    ErrorMapper.php               # error status → exception
+    ApiResponse.php · Path.php    # decoded 2xx response · rawurlencoded path templates
   Exception/
     PayPossibleException.php (interface) · ApiException (base, has ErrorCode, detail, request/response)
     ValidationException (400 field errors) · BadRequestException (400 ErrorResponse)
@@ -71,7 +72,7 @@ src/
   Model/           # GENERATED: final readonly response DTOs with static fromArray()
   Request/         # GENERATED: request bodies (LeadCreate, LeadUpdate…) + list query objects (ListLeadsQuery…)
   Enum/            # GENERATED: backed string enums (39), with x-enum-descriptions as docblocks/label()
-tools/generator/   # generator (dev only, not autoloaded in prod): reads openapi.json → src/{Resource,Model,Request,Enum}
+tools/generator/   # generator (dev only, not autoloaded in prod): reads spec/openapi.json → src/{Resource,Model,Request,Enum}
 tests/
 ```
 
@@ -92,7 +93,7 @@ Request bodies accept either the typed request object or a plain `array` (escape
 
 **Dependencies:** each is added in the stage that first uses it.
 - Stage 0 (dev): `phpunit/phpunit` ^12.5 (PHPUnit 13 needs PHP ≥ 8.4.1, above our 8.3 floor), `phpstan/phpstan` ^2.1 (level max) + `phpstan-strict-rules` + `phpstan-phpunit`, `friendsofphp/php-cs-fixer` ^3.95 (`@PER-CS`).
-- Stage 1: runtime `psr/http-client` ^1.0, `psr/http-factory` ^1.1, `psr/http-message` ^1.1 || ^2.0, `php-http/discovery` ^1.20; dev `php-http/mock-client`, `nyholm/psr7`.
+- Stage 1: runtime `psr/http-client` ^1.0, `psr/http-factory` ^1.1, `psr/http-message` ^1.1 || ^2.0, `php-http/discovery` ^1.20; dev `php-http/mock-client` ^1.6.1, `nyholm/psr7` ^1.8.2, `php-http/httplug` ^2.4.1 (minimums raised to the first releases without PHP 8.4 implicit-nullable deprecations).
 - Stage 2 (dev): `nette/php-generator`.
 - Stage 5 (dev, examples): `guzzlehttp/guzzle`.
 
@@ -106,20 +107,20 @@ Request bodies accept either the typed request object or a plain `array` (escape
 **Status**: Complete
 
 ### Stage 1: Runtime core (hand-written)
-**Goal**: `Omit`, `Money`, `QueryEncoder`, `JsonSerializer`, `Transport`, `ResponseHandler`, exception hierarchy, `FieldErrors`, `Page`/`Paginator`, `TokenAuth`, `Anonymous`, `ClientOptions`/`Environment`.
-**Tests** (PHPUnit + php-http/mock-client):
-- Token header is exactly `Authorization: Token abc`.
-- Query: `['status'=>['sent','approved'],'count'=>true]` → `status=sent&status=approved&count=true`; >50 values throws `InvalidArgumentException`.
-- Serializer drops `Omit`, keeps explicit `null`, renders Money as object, enums as values, dates `Y-m-d`.
-- `Money::of('1.5')` normalizes to `"1.50"`; rejects floats with >2 decimals; no float math.
-- 400 with `{detail,code:parse_error}` → `BadRequestException`; 400 field body → `ValidationException` with nested path lookup incl. list items and `{}` gaps.
-- 401/403(each code)/404/405(Allow)/415/429(Retry-After)/500 map to the right exception and expose `ErrorCode`; unknown code doesn't crash.
-- Paginator follows absolute `next` URLs, stops on `null`, refuses foreign host.
-- Path params are `rawurlencode`d (`a+b@x.com`).
-**Status**: Not Started
+**Goal**: `Omit`, `Money`, `Path`, `QueryEncoder`, `JsonEncoder`, `ApiResponse`, `ErrorMapper`, `Transport`, exception hierarchy, `FieldError`/`FieldErrors`, `Page`/`Paginator`, `Credentials`/`TokenAuth`/`Anonymous`, `ClientOptions`/`Environment`.
+**Decisions taken while building it**:
+- Error codes are raw strings (`ApiException::$errorCode`, `FieldError::$code`) until the `ErrorCode`/`FieldErrorCode` enums exist; Stage 3 adds typed accessors. Codes that change what a caller does have their own classes (`AccountLockedException`, `TokenBlacklistedException`, `TransitionNotAllowedException`).
+- `list()` methods will fetch the first page eagerly and return a `Paginator` (errors surface at the call; `firstPage()->count` is available at once). Item keys run on across pages so `iterator_to_array()` keeps everything.
+- The JSON encoder can't tell a date from a datetime, so it always writes `Y-m-d\TH:i:s.uP`; the generator formats `format: date` fields as `Y-m-d` itself.
+- An empty body, an object payload, or a map whose fields are all `Omit` encodes as `{}`; only an empty list stays `[]`.
+- Decoded JSON objects are typed `array<mixed>`, not `array<string, mixed>`: PHP turns a numeric key like `"1"` into an int.
+- `Transport::getAbsolute()` only follows URLs on the configured API scheme, host and port, so credentials never leave the API host.
+- JWT credentials, refresh-and-retry and opt-in retry on 429/5xx are Stage 4. The `PayPossible` entry class arrives with the resources (Stage 2/4).
+**Tests**: 152 tests covering the wire format (headers, repeated-key query, `true`/`false`, RFC 3986, `Omit` vs `null`, `{}`), money normalization, every documented error code → exception, `Allow`/`Retry-After` (seconds and HTTP-date), field-error paths incl. list items and a field named `code`, pagination (lazy, host check, loop guard), token validation and redaction, base-URI validation.
+**Status**: Complete
 
 ### Stage 2: Generator
-**Goal**: `tools/generator` (`composer generate`) that reads `openapi.json` and writes Enum/Model/Request/Resource classes with docblocks from descriptions; idempotent output; formatted by php-cs-fixer.
+**Goal**: `tools/generator` (`composer generate`) that reads `spec/openapi.json` and writes Enum/Model/Request/Resource classes with docblocks from descriptions; idempotent output; formatted by php-cs-fixer.
 Mapping rules: `anyOf[X,null]`→`?X`; `$ref` enum→`Enum|string` in responses / `Enum` in requests; Money/money-input anyOf→`Money` / `Money|int|string`; `format: date-time`→`DateTimeImmutable`; `format: date`→`DateTimeImmutable` (date-only serializer); `type: object` with no props / `{}`→`array<string,mixed>`/`mixed`; arrays→`list<T>` with `@var` generics; inline `allOf[ref]`→ref; query `anyOf[array,null]` → `?list<T>`; per-endpoint `ordering` inline enums → generated `LeadOrdering` etc.; `*Errors` / `*QueryErrors` schemas skipped. Optional request props default `Omit::Value`; required ones have no default. Responses map status → model, empty body → void, `createLoanOrder` 200/201 special-cased.
 **Tests**: golden-file tests for a handful of representative schemas (Money input, nullable enum, three-state PATCH, required-nullable `SDKCallbackInput.token`, list query); `composer generate && git diff --exit-code` in CI.
 **Status**: Not Started

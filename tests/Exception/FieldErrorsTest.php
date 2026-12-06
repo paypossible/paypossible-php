@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PayPossible\Tests\Exception;
+
+use PayPossible\Exception\FieldError;
+use PayPossible\Exception\FieldErrors;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(FieldErrors::class)]
+#[CoversClass(FieldError::class)]
+final class FieldErrorsTest extends TestCase
+{
+    private const array REQUIRED = ['code' => 'required', 'message' => 'This field is required.'];
+
+    /**
+     * The example from the API's "Errors" documentation.
+     */
+    private static function documentedExample(): FieldErrors
+    {
+        return new FieldErrors([
+            'personal' => ['ssn' => [self::REQUIRED]],
+            'non_field_errors' => [['code' => 'need_one_of', 'message' => 'An email or phone is required.']],
+        ]);
+    }
+
+    public function testNestedObjectErrorsUseDottedPaths(): void
+    {
+        $errors = self::documentedExample()->get('personal.ssn');
+
+        self::assertCount(1, $errors);
+        self::assertSame('required', $errors[0]->code);
+        self::assertSame('This field is required.', $errors[0]->message);
+    }
+
+    public function testNonFieldErrors(): void
+    {
+        $errors = self::documentedExample()->nonField();
+
+        self::assertCount(1, $errors);
+        self::assertSame('need_one_of', $errors[0]->code);
+    }
+
+    public function testPathsListEveryFieldWithErrorsInOrder(): void
+    {
+        self::assertSame(['personal.ssn', 'non_field_errors'], self::documentedExample()->paths());
+    }
+
+    public function testListItemErrorsAreIndexedAndCleanItemsSkipped(): void
+    {
+        $errors = new FieldErrors([
+            'items' => [
+                [],
+                ['price' => [['code' => 'min_value', 'message' => 'Ensure this value is greater than 0.']]],
+            ],
+        ]);
+
+        self::assertSame(['items.1.price'], $errors->paths());
+        self::assertSame('min_value', $errors->get('items.1.price')[0]->code);
+    }
+
+    public function testErrorsAboutAWholeObjectStayOnItsPath(): void
+    {
+        $errors = new FieldErrors(['personal' => [self::REQUIRED]]);
+
+        self::assertSame('required', $errors->get('personal')[0]->code);
+    }
+
+    public function testAFieldNamedCodeIsNotMistakenForAnError(): void
+    {
+        $errors = new FieldErrors(['code' => [['code' => 'otp_length', 'message' => 'Enter the 6-digit code.']]]);
+
+        self::assertSame(['code'], $errors->paths());
+        self::assertSame('otp_length', $errors->get('code')[0]->code);
+    }
+
+    public function testNestedNonFieldErrorsKeepTheirPath(): void
+    {
+        $errors = new FieldErrors(['income' => ['non_field_errors' => [self::REQUIRED]]]);
+
+        self::assertTrue($errors->has('income.non_field_errors'));
+        self::assertSame([], $errors->nonField());
+    }
+
+    public function testMissingPathHasNoErrors(): void
+    {
+        $errors = self::documentedExample();
+
+        self::assertFalse($errors->has('personal.email'));
+        self::assertSame([], $errors->get('personal.email'));
+    }
+
+    public function testFirstReturnsTheFirstError(): void
+    {
+        self::assertSame('required', self::documentedExample()->first()?->code);
+    }
+
+    public function testCountIsTheNumberOfPaths(): void
+    {
+        self::assertCount(2, self::documentedExample());
+    }
+
+    public function testIteratesByPath(): void
+    {
+        $seen = [];
+        foreach (self::documentedExample() as $path => $errors) {
+            $seen[$path] = count($errors);
+        }
+
+        self::assertSame(['personal.ssn' => 1, 'non_field_errors' => 1], $seen);
+    }
+
+    public function testAllReturnsTheMap(): void
+    {
+        self::assertSame(['personal.ssn', 'non_field_errors'], array_keys(self::documentedExample()->all()));
+    }
+
+    public function testNonArrayBodyGivesNoErrors(): void
+    {
+        $errors = new FieldErrors('oops');
+
+        self::assertTrue($errors->isEmpty());
+        self::assertNull($errors->first());
+    }
+
+    public function testMalformedEntriesAreIgnored(): void
+    {
+        $errors = new FieldErrors(['amount' => ['not an error', ['code' => 1, 'message' => 'x']], 'agree' => 'nope']);
+
+        self::assertTrue($errors->isEmpty());
+    }
+}
