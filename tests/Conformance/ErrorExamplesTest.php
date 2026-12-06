@@ -35,7 +35,7 @@ final class ErrorExamplesTest extends TestCase
      * @param array<mixed> $body
      */
     #[DataProviderExternal(SpecExamples::class, 'errorExamples')]
-    public function testExampleMapsToItsException(string $operationId, int $status, array $body): void
+    public function testExampleMapsToItsException(string $where, int $status, array $body): void
     {
         $exception = ErrorMapper::fromResponse(Http::request(), Http::json($status, $body), $body);
 

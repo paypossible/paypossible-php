@@ -28,7 +28,7 @@
 **Goal**: Shared examples tested once; every operation error response checked against ErrorCode.
 **Success Criteria**: No duplicated cases; ErrorResponsesTest covers every operation error response.
 **Tests**: ErrorExamplesTest, ErrorResponsesTest.
-**Status**: Not Started
+**Status**: Complete
 
 ## Stage 5: Docs and release 0.2.0
 **Goal**: README, CONTRIBUTING, CHANGELOG, Version updated; local tag v0.2.0.

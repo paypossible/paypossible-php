@@ -57,27 +57,129 @@ final class SpecExamples
     }
 
     /**
-     * Every documented error response body.
+     * Every documented error response body, once: a shared response's
+     * examples (`components.responses`) under its name and each status it is
+     * used with, an operation's own under the operation.
      *
-     * @return iterable<string, array{string, int, array<mixed>}> operationId, status, body
+     * @return iterable<string, array{string, int, array<mixed>}> where it's documented, status, body
      */
     public static function errorExamples(): iterable
     {
+        $shared = [];
         foreach (self::operationsWithRoute() as [, , $operation]) {
-            foreach (self::responses($operation) as $status => $response) {
-                $examples = self::dig($response, ['content', 'application/json', 'examples']);
-                if ($status < 400 || !is_array($examples)) {
+            $all = $operation['responses'] ?? [];
+            foreach (is_array($all) ? $all : [] as $status => $response) {
+                $status = (int) $status;
+                if ($status < 400 || !is_array($response)) {
                     continue;
                 }
-                foreach ($examples as $name => $example) {
-                    $body = is_array($example) ? ($example['value'] ?? null) : null;
-                    if (is_array($body)) {
-                        $id = self::operationId($operation);
-                        yield sprintf('%s %d %s', $id, $status, $name) => [$id, $status, $body];
-                    }
+                $ref = $response['$ref'] ?? null;
+                if (is_string($ref)) {
+                    $shared[sprintf('%s %d', self::responseName($ref), $status)] = [$status, self::resolve($response)];
+                } else {
+                    yield from self::examplesOf(self::operationId($operation) . ' ' . $status, $status, $response);
                 }
             }
         }
+
+        ksort($shared);
+        foreach ($shared as $where => [$status, $response]) {
+            yield from self::examplesOf($where, $status, $response);
+        }
+    }
+
+    /**
+     * Every operation's error responses, with shared ones resolved.
+     *
+     * @return iterable<string, array{int, array<mixed>}> status, response
+     */
+    public static function errorResponses(): iterable
+    {
+        foreach (self::operationsWithRoute() as [, , $operation]) {
+            foreach (self::responses($operation) as $status => $response) {
+                if ($status >= 400) {
+                    yield sprintf('%s %d', self::operationId($operation), $status) => [$status, $response];
+                }
+            }
+        }
+    }
+
+    /**
+     * The names of the shared responses in `components.responses`.
+     *
+     * @return list<string>
+     */
+    public static function sharedResponseNames(): array
+    {
+        $responses = self::dig(self::document(), ['components', 'responses']);
+
+        return is_array($responses) ? array_map(strval(...), array_keys($responses)) : [];
+    }
+
+    /**
+     * The names of the shared responses operations refer to.
+     *
+     * @return list<string>
+     */
+    public static function referencedResponseNames(): array
+    {
+        $names = [];
+        foreach (self::operationsWithRoute() as [, , $operation]) {
+            $all = $operation['responses'] ?? [];
+            foreach (is_array($all) ? $all : [] as $response) {
+                $ref = is_array($response) ? ($response['$ref'] ?? null) : null;
+                if (is_string($ref)) {
+                    $names[] = self::responseName($ref);
+                }
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * The status each error code is documented with, read from the `ErrorCode`
+     * schema's descriptions ("401: …").
+     *
+     * @return array<string, int>
+     */
+    public static function errorCodeStatuses(): array
+    {
+        $descriptions = self::dig(self::document(), ['components', 'schemas', 'ErrorCode', 'x-enum-descriptions']);
+        $statuses = [];
+        foreach (is_array($descriptions) ? $descriptions : [] as $code => $description) {
+            if (is_string($description) && preg_match('/^(\d{3}):/', $description, $match) === 1) {
+                $statuses[(string) $code] = (int) $match[1];
+            }
+        }
+
+        return $statuses;
+    }
+
+    /**
+     * @param array<mixed> $response
+     *
+     * @return iterable<string, array{string, int, array<mixed>}>
+     */
+    private static function examplesOf(string $where, int $status, array $response): iterable
+    {
+        $examples = self::dig($response, ['content', 'application/json', 'examples']);
+        foreach (is_array($examples) ? $examples : [] as $name => $example) {
+            $body = is_array($example) ? ($example['value'] ?? null) : null;
+            if (is_array($body)) {
+                yield sprintf('%s %s', $where, $name) => [$where, $status, $body];
+            }
+        }
+    }
+
+    private static function responseName(string $ref): string
+    {
+        $prefix = '#/components/responses/';
+        if (!str_starts_with($ref, $prefix)) {
+            throw new RuntimeException(sprintf('Unsupported response $ref %s.', $ref));
+        }
+
+        return substr($ref, strlen($prefix));
     }
 
     /**
@@ -178,7 +280,7 @@ final class SpecExamples
      * @param array<mixed> $node
      * @param list<string> $path
      */
-    private static function dig(array $node, array $path): mixed
+    public static function dig(array $node, array $path): mixed
     {
         $current = $node;
         foreach ($path as $key) {
