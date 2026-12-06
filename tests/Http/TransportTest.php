@@ -120,6 +120,38 @@ final class TransportTest extends TestCase
         $response->object();
     }
 
+    public function testObjectsReturnsListOfObjects(): void
+    {
+        $client = Http::mockClient();
+        $client->addResponse(Http::json(200, [['name' => 'UTC'], ['name' => 'America/Chicago']]));
+
+        $response = Http::transport($client)->request('GET', '/api/v2/users/timezones');
+
+        self::assertSame([['name' => 'UTC'], ['name' => 'America/Chicago']], $response->objects());
+    }
+
+    public function testObjectsRejectsNonList(): void
+    {
+        $client = Http::mockClient();
+        $client->addResponse(Http::json(200, ['name' => 'UTC']));
+        $response = Http::transport($client)->request('GET', '/api/v2/users/timezones');
+
+        $this->expectException(UnexpectedResponseException::class);
+
+        $response->objects();
+    }
+
+    public function testObjectsRejectsScalarItems(): void
+    {
+        $client = Http::mockClient();
+        $client->addResponse(Http::json(200, ['UTC']));
+        $response = Http::transport($client)->request('GET', '/api/v2/users/timezones');
+
+        $this->expectException(UnexpectedResponseException::class);
+
+        $response->objects();
+    }
+
     public function testInvalidJsonSuccessThrows(): void
     {
         $client = Http::mockClient();

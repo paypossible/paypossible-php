@@ -29,10 +29,11 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
+        "nette/php-generator": "^4.2",
         "nyholm/psr7": "^1.8.2",
         "php-http/httplug": "^2.4.1",
         "php-http/mock-client": "^1.6.1",
-        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^12.5"
@@ -60,6 +61,10 @@
         "analyse": "phpstan analyse --no-progress --memory-limit=1G",
         "cs": "php-cs-fixer fix --dry-run --diff",
         "cs:fix": "php-cs-fixer fix",
+        "generate": [
+            "php tools/generate.php",
+            "php-cs-fixer fix --quiet"
+        ],
         "ci": [
             "@cs",
             "@analyse",
@@ -71,6 +76,7 @@
         "analyse": "Run PHPStan static analysis.",
         "cs": "Check coding style without changing files.",
         "cs:fix": "Fix coding style.",
-        "ci": "Run every quality gate: style, static analysis, tests."
+        "ci": "Run every quality gate: style, static analysis, tests.",
+        "generate": "Regenerate the typed API classes from spec/openapi.json."
     }
 }

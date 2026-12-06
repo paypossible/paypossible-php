@@ -48,4 +48,34 @@ final readonly class ApiResponse
 
         return $this->data;
     }
+
+    /**
+     * The body as a JSON array of objects.
+     *
+     * @return list<array<mixed>>
+     *
+     * @throws UnexpectedResponseException when the body isn't a list of JSON objects
+     */
+    public function objects(): array
+    {
+        if (!is_array($this->data) || !array_is_list($this->data)) {
+            throw new UnexpectedResponseException(
+                sprintf('Expected a JSON array in the %d response body.', $this->statusCode()),
+                $this->response,
+            );
+        }
+
+        $objects = [];
+        foreach ($this->data as $item) {
+            if (!is_array($item) || ($item !== [] && array_is_list($item))) {
+                throw new UnexpectedResponseException(
+                    sprintf('Expected only JSON objects in the %d response array.', $this->statusCode()),
+                    $this->response,
+                );
+            }
+            $objects[] = $item;
+        }
+
+        return $objects;
+    }
 }
