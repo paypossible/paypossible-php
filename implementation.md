@@ -1,0 +1,157 @@
+# PayPossible PHP Client — Implementation Plan
+
+## Context
+
+`openapi.json` (OpenAPI 3.1, 939 KB) describes the **PayPossible V2 API**: 74 operations across 20 tags, 222 component schemas, one webhook (`statusChanged`). The repo is empty apart from the spec. The goal is a modern, idiomatic PHP SDK (Composer package `paypossible/sdk`, namespace `PayPossible\`, MIT licence; the GitHub repo can stay `paypossible-php`) that supports **Token** and **JWT** auth, is fully typed, and stays easy to regenerate as the spec grows (the spec promises additive changes only).
+
+**Decisions made (from Q&A):** PHP **8.3+** · **PSR-18/PSR-17 + php-http/discovery** · **in-repo generator, output committed** · **JWT auto-refresh** with login helpers.
+
+**Header correction:** the request said `Authentication: Token …` / `Authentication: JWT …`. The spec (securitySchemes + info) uses **`Authorization`**. The plan uses `Authorization: Token <t>` and `Authorization: JWT <t>`. (Basic and Session auth exist in the spec but are out of scope; the auth interface keeps them easy to add later.)
+
+---
+
+## Spec subtleties the design must handle
+
+| # | Subtlety (where in spec) | Design response |
+|---|---|---|
+| 1 | **Three-state PATCH fields**: `LeadUpdate`, `OrderUpdate`, etc. — "Omitted fields are left unchanged; `null` clears a field". Nested sections merge field-by-field. | `Omit` enum sentinel (`Omit::Value`) as default for every optional request property; serializer drops `Omit`, keeps `null`. |
+| 2 | **Required-but-nullable keys**: `SDKCallbackInput.token` "Required key: send `null`…"; `data`/`status` required, any type, may be null. | Generator: required props have no default → always serialized, `null` included. |
+| 3 | **Replace ≠ Update**: `LeadReplace` resets omitted `agree` to false; `NewPersonalInput` requires names+email. | Separate generated request classes per schema (`LeadCreate`, `LeadUpdate`, `LeadReplace`) — never shared. |
+| 4 | **Money**: responses always `{"amount":"125.50","currency":"USD"}` (string, pattern `^-?\d+\.\d{2}$`, currency `const USD`). Inputs accept that object, a bare number, or a decimal string. Some fields are **whole dollars** (lead `amount`, income, offers' min/max) and reject cents. | Hand-written `Money` readonly value object holding a decimal **string** (never float); `Money::of('125.50')`, `Money::dollars(1000)`. Inputs typed `Money|int|string`. |
+| 5 | **Forward-compatible enums** — "ignore fields you don't recognise"; new `FieldErrorCode`s may appear ("treat an unknown one like `invalid`"). | Backed enums for all enum schemas; hydration uses `tryFrom()`: a known value becomes the enum, an unknown one stays a raw `string` (response property type e.g. `LeadStatus|string`). `FieldError::code()` maps unknown → `FieldErrorCode::Invalid` but exposes `rawCode`. Unknown JSON keys are ignored (kept in `$extra` array on models for debugging). |
+| 6 | **Nullable everywhere** via `anyOf: [X, {type:null}]` (1456 uses); response props are all `required` but often nullable. | Generator maps `anyOf[X,null]` → `?X`. Required+nullable response props are non-optional `?X`. |
+| 7 | **List vs detail vs with-task variants**: `Lead` ⊂ `LeadDetail` ⊂ `LeadDetailWithTask` (adds `task_id`). Same for Offer/Loan/Order. Lists omit expensive fields (`actions`, applicant details, `apply_url`…). | Generate each as its own `final readonly` class (no inheritance — readonly class inheritance across many levels hurts clarity). Shared interfaces (`LeadLike`) only if needed. `*WithTask` classes expose `?string $taskId`. |
+| 8 | **Two 400 shapes**: field-error bodies (`*Errors` schemas, nested objects, lists aligned per item with `{}` for clean items) **or** `ErrorResponse` (`parse_error`, `loan_declined`, `loan_locked`). | Response handler: body with string `detail` + `code` → `ErrorResponse`; else → `ValidationException` wrapping a navigable `FieldErrors` tree (`$e->errors()->get('personal.ssn')`, `->forItem('items', 2)`, `->nonField()`). Kept generic (not per-schema classes) — per-op `*Errors` schemas only used by tests. |
+| 9 | **Stable error codes** (`ErrorCode`, 16 values) per status; `x-error-codes` list per response. | Exception hierarchy by status, each carrying `ErrorCode`, `detail`, PSR-7 request/response. Branch on code, never detail. |
+| 10 | **429 `Retry-After`**, **405 `Allow`**, **401 `WWW-Authenticate`** headers. | `RateLimitedException::retryAfter(): ?int`; `MethodNotAllowedException::allowed(): list<string>`. Optional retry middleware honouring `Retry-After` (off by default). |
+| 11 | **Pagination**: cursor-based; `next`/`previous` are **absolute URLs** carrying filters; `count`/`count_capped` only when `count=true` on first page; `page_size` 1–100 (default 50); cursor bound to `ordering`. | `Page<T>` (readonly: results, next, previous, count, countCapped) + `Paginator` with `->pages()` / `->items()` generators that follow `next` verbatim (validated same host as base URI). |
+| 12 | **Query encoding**: array filters are **repeated keys** (`?status=sent&status=approved`, max 50), not `status[]=`; booleans must be `true`/`false` (PHP's `http_build_query` emits `1`). Date filters accept date *or* datetime. | Custom `QueryEncoder`; per-list generated `ListLeadsQuery` param objects (typed, enum arrays, `DateTimeInterface` for `__gte`/`__lt`, `ordering` enum per endpoint). Client-side guard for >50 values. |
+| 13 | **Path params**: `/emails/{email}` takes an email address (`+`, `@`); users are identified by username. | `rawurlencode` every path param. |
+| 14 | **Status code nuances**: `createLoanOrder` returns **200** (existing order) or **201** (new); `sdkAuthOffer` 202 with **no body**; `validatePassword`, `confirmEmail`, `sendEmailConfirmation`, `deleteOrder` → 204; `pingLead`/`refreshLoan` 202 return the object *before* the change. | `createLoanOrder` returns `CreatedOrExisting<OrderDetail>` (`->order`, `->created`) — or a simple `OrderDetail` plus `wasCreated` flag; void methods for 204/empty 202. Docblocks call out the "before" semantics. |
+| 15 | **Background tasks**: `applyOffer`, `pingLead`, `approveOrder`, `cancelOrder`, `refreshLoan` return `task_id` (nullable); `getTask` state `queued/running/retrying/succeeded/failed`, unknown id ⇒ `queued`; poll "every few seconds at most". | `$client->tasks->wait($taskId, timeout: 60, interval: 3)` helper with a minimum interval floor and timeout exception; `Task::isFinished()`. |
+| 16 | **Auth edge cases**: invalid credentials ⇒ 401 even on anon-allowed endpoints; public catalog/merchant-search ignore credentials; token endpoints have `security: []`. JWT lasts 1 h, refreshable for 7 days; `token_blacklisted` 403; `account_locked` 403. | Client always sends configured auth (harmless where ignored). JWT credential refreshes proactively (decodes unverified `exp`, refreshes ~5 min before) and once reactively on 401 `authentication_failed`; never retries on `token_blacklisted`/refresh-expired. Anonymous client mode (no auth) supported. |
+| 17 | **Free-form payloads**: `sdk-params` → `object|null`; `apply_fields`/`ping_fields` nested `field → true | object`; `OfferDetail.errors` any; SDK `data`/`status` any. | Typed as `array<string,mixed>`/`mixed`; `FieldRequirements` helper for `ping_fields`/`apply_fields` (`->requires('personal.ssn')`). |
+| 18 | **Sensitive fields**: `ssn`, full `account_number`, login-token `apply_url`/`app_url`/`token`. | `__debugInfo()` redaction on models carrying them; never logged by the SDK. |
+| 19 | **Webhook** `StatusWebhook` (`type` lead/loan/order, `status` union by type, `reference_id` only for orders), unsigned, may repeat/out-of-order. | `Webhook::parse(string $body): StatusWebhook` resolving `status` to the right enum by `type`; docs say "refetch the object". |
+| 20 | **Datetimes** ISO 8601 with microseconds + offset; dates `YYYY-MM-DD`. Non-standard `ge`/`le` keywords on money inputs (pydantic leftovers). | `DateTimeImmutable` for date-time; dates hydrated via `!Y-m-d`. Generator ignores unknown keywords. |
+| 21 | Servers: Production `https://app.paypossible.com`, Staging `https://app-staging.paypossible.com`; trailing slash optional. | `Environment` enum + custom base URI; paths sent without trailing slash. |
+| 22 | `PATCH` with `items` replaces the whole list matched by item `id`. | Documented on `CartUpdate`/`OrderUpdate` `items` docblocks. |
+
+---
+
+## Architecture
+
+```
+src/
+  PayPossible.php                 # entry point: new PayPossible(auth, options) → ->leads, ->orders …
+  ClientOptions.php               # base URI/Environment, PSR-18 client, factories, user agent, retry
+  Environment.php                 # Production | Staging
+  Auth/
+    Credentials.php               # interface: authorize(RequestInterface): RequestInterface
+    TokenAuth.php                 # Authorization: Token <t>
+    JwtAuth.php                   # Authorization: JWT <t>; auto-refresh; onRefresh(callable) persistence hook
+    Anonymous.php
+    JwtClaims.php                 # unverified exp/orig_iat decode
+  Http/
+    Transport.php                 # builds PSR-7 requests, sends via PSR-18, maps errors
+    QueryEncoder.php              # repeated keys, true/false, DateTime → ISO 8601
+    JsonSerializer.php            # Omit-aware; Money/enums/DateTime → JSON
+    ResponseHandler.php           # status → model | exception
+  Exception/
+    PayPossibleException.php (interface) · ApiException (base, has ErrorCode, detail, request/response)
+    ValidationException (400 field errors) · BadRequestException (400 ErrorResponse)
+    AuthenticationException 401 · PermissionDeniedException 403 (+ TransitionNotAllowed, AccountLocked, TokenBlacklisted subclasses by code)
+    NotFoundException 404 · MethodNotAllowedException 405 · UnsupportedMediaTypeException 415
+    RateLimitedException 429 · ServerException 5xx · TransportException (PSR-18 failures) · TaskTimeoutException
+    FieldErrors.php · FieldError.php
+  Support/
+    Omit.php (enum) · Money.php · Page.php · Paginator.php · FieldRequirements.php · Hydrator.php
+  Webhook/StatusWebhookParser.php
+  Resource/        # GENERATED: one class per tag (Leads, Orders, Offers, Loans, Tasks, Tokens, Otp, Users, …)
+  Model/           # GENERATED: final readonly response DTOs with static fromArray()
+  Request/         # GENERATED: request bodies (LeadCreate, LeadUpdate…) + list query objects (ListLeadsQuery…)
+  Enum/            # GENERATED: backed string enums (39), with x-enum-descriptions as docblocks/label()
+tools/generator/   # generator (dev only, not autoloaded in prod): reads openapi.json → src/{Resource,Model,Request,Enum}
+tests/
+```
+
+**Usage sketch**
+```php
+$pp = new PayPossible(new TokenAuth($token));                      // or PayPossible::staging(...)
+$lead = $pp->leads->create(new LeadCreate(merchantCode: 'ACME', personal: new NewPersonalInput('Ann', 'Lee', 'ann@x.com')));
+$lead = $pp->leads->update($lead->id, new LeadUpdate(amount: Money::dollars(2500), callbackUrl: null)); // null clears
+$pinged = $pp->leads->ping($lead->id);
+$pp->tasks->wait($pinged->taskId);
+foreach ($pp->leads->list(new ListLeadsQuery(status: [LeadStatus::Approved]))->items() as $l) { … }
+
+$jwt = JwtAuth::login($username, $password, onRefresh: fn(string $t) => $store->save($t)); // createToken
+```
+Method names: tag resource + verb derived from `operationId` (`createLead` → `leads->create`, `pingLead` → `leads->ping`, `getMerchantAsLowAs` → `merchants->asLowAs`). The generator holds an explicit override map for odd ones; `operationId` stays in each method's docblock.
+
+Request bodies accept either the typed request object or a plain `array` (escape hatch for new fields before regeneration).
+
+**Dependencies:** each is added in the stage that first uses it.
+- Stage 0 (dev): `phpunit/phpunit` ^12.5 (PHPUnit 13 needs PHP ≥ 8.4.1, above our 8.3 floor), `phpstan/phpstan` ^2.1 (level max) + `phpstan-strict-rules` + `phpstan-phpunit`, `friendsofphp/php-cs-fixer` ^3.95 (`@PER-CS`).
+- Stage 1: runtime `psr/http-client` ^1.0, `psr/http-factory` ^1.1, `psr/http-message` ^1.1 || ^2.0, `php-http/discovery` ^1.20; dev `php-http/mock-client`, `nyholm/psr7`.
+- Stage 2 (dev): `nette/php-generator`.
+- Stage 5 (dev, examples): `guzzlehttp/guzzle`.
+
+---
+
+## Stages
+
+### Stage 0: Bootstrap
+**Goal**: `implementation.md` (this plan), `LICENSE` (MIT, "Copyright (c) 2026 PayPossible, Inc."), `composer.json` (`"name": "paypossible/sdk"`, `"license": "MIT"`, `"authors": [{"name": "PayPossible, Inc.", "email": "team@paypossible.com"}]`, `"support": {"email": "team@paypossible.com"}`, PSR-4 `PayPossible\` → `src/`, `PayPossible\Tools\` → `tools/` in autoload-dev), `phpunit.xml.dist`, `phpstan.neon.dist`, `.php-cs-fixer.dist.php`, `.editorconfig`, `.gitignore` (no `composer.lock` for a library), CI workflow (quality job on 8.3; tests on PHP 8.3/8.4/8.5 + 8.3 lowest deps), `.gitattributes` excluding tools/tests/spec from dist, `src/Version.php` + `tests/VersionTest.php` (so PHPStan and PHPUnit have something to run).
+**Success Criteria**: `composer validate --strict`, `composer ci` (cs, analyse, test) green with highest and lowest deps.
+**Status**: Complete
+
+### Stage 1: Runtime core (hand-written)
+**Goal**: `Omit`, `Money`, `QueryEncoder`, `JsonSerializer`, `Transport`, `ResponseHandler`, exception hierarchy, `FieldErrors`, `Page`/`Paginator`, `TokenAuth`, `Anonymous`, `ClientOptions`/`Environment`.
+**Tests** (PHPUnit + php-http/mock-client):
+- Token header is exactly `Authorization: Token abc`.
+- Query: `['status'=>['sent','approved'],'count'=>true]` → `status=sent&status=approved&count=true`; >50 values throws `InvalidArgumentException`.
+- Serializer drops `Omit`, keeps explicit `null`, renders Money as object, enums as values, dates `Y-m-d`.
+- `Money::of('1.5')` normalizes to `"1.50"`; rejects floats with >2 decimals; no float math.
+- 400 with `{detail,code:parse_error}` → `BadRequestException`; 400 field body → `ValidationException` with nested path lookup incl. list items and `{}` gaps.
+- 401/403(each code)/404/405(Allow)/415/429(Retry-After)/500 map to the right exception and expose `ErrorCode`; unknown code doesn't crash.
+- Paginator follows absolute `next` URLs, stops on `null`, refuses foreign host.
+- Path params are `rawurlencode`d (`a+b@x.com`).
+**Status**: Not Started
+
+### Stage 2: Generator
+**Goal**: `tools/generator` (`composer generate`) that reads `openapi.json` and writes Enum/Model/Request/Resource classes with docblocks from descriptions; idempotent output; formatted by php-cs-fixer.
+Mapping rules: `anyOf[X,null]`→`?X`; `$ref` enum→`Enum|string` in responses / `Enum` in requests; Money/money-input anyOf→`Money` / `Money|int|string`; `format: date-time`→`DateTimeImmutable`; `format: date`→`DateTimeImmutable` (date-only serializer); `type: object` with no props / `{}`→`array<string,mixed>`/`mixed`; arrays→`list<T>` with `@var` generics; inline `allOf[ref]`→ref; query `anyOf[array,null]` → `?list<T>`; per-endpoint `ordering` inline enums → generated `LeadOrdering` etc.; `*Errors` / `*QueryErrors` schemas skipped. Optional request props default `Omit::Value`; required ones have no default. Responses map status → model, empty body → void, `createLoanOrder` 200/201 special-cased.
+**Tests**: golden-file tests for a handful of representative schemas (Money input, nullable enum, three-state PATCH, required-nullable `SDKCallbackInput.token`, list query); `composer generate && git diff --exit-code` in CI.
+**Status**: Not Started
+
+### Stage 3: Generated models, requests, enums + hydration conformance
+**Goal**: Run the generator; commit output. `fromArray()` hydration tolerant of unknown keys and unknown enum values.
+**Tests**: data-driven test iterating **every response example in the spec** (595 `examples` entries) and hydrating it into its schema's model without errors; round-trip tests for request examples; `__debugInfo` redacts `ssn`/`account_number`/token URLs; unknown enum value keeps raw string.
+**Status**: Not Started
+
+### Stage 4: Resources, JWT lifecycle, tasks, webhooks
+**Goal**: Generated resource classes wired into `PayPossible`; `JwtAuth` (login via `createToken`, `fromOtp()` via `verifyOtp`, proactive + one reactive refresh via `refreshToken`, `onRefresh` hook, no refresh on `token_blacklisted`/`refresh_expired`/`account_locked`); `tasks->wait()`; `StatusWebhookParser`.
+**Tests**:
+- JWT header is exactly `Authorization: JWT <t>`; token near `exp` triggers refresh before the request; 401 triggers exactly one refresh+retry; refresh failure surfaces original error; `onRefresh` called with new token.
+- One mocked happy-path test per resource method (method, path, body, query, decoded model) — generated table-driven from the spec where possible.
+- `createLoanOrder` 200 vs 201 distinguishes created; `sdkAuthOffer` 202 empty body returns void.
+- `tasks->wait` returns on `succeeded`/`failed`, throws `TaskTimeoutException`, never polls faster than the floor.
+- Webhook parse: lead/loan/order payloads → correct status enum; order `referenceId`; invalid JSON throws.
+**Status**: Not Started
+
+### Stage 5: Docs & release polish
+**Goal**: README (install, auth for Token/JWT incl. persistence, environments, pagination, PATCH null-vs-omit, money, errors, tasks, webhooks, regenerating from spec), `examples/` scripts, CHANGELOG, `.gitattributes` export-ignore. Remove `implementation.md` once all stages complete (per global guidelines).
+**Success Criteria**: examples run against staging with a real token (manual); all quality gates green.
+**Status**: Not Started
+
+---
+
+## Verification
+- `composer test` (unit + spec-example conformance + golden generator tests), `composer analyse` (PHPStan max, 0 errors), `composer cs -- --dry-run`.
+- `composer generate && git diff --exit-code` proves committed code matches the spec.
+- Manual smoke test against **staging** (`https://app-staging.paypossible.com`): createToken → getCurrentUser with JWT; same with a Token; listLeads with `count=true` and paging; createLead → updateLead (null vs omit) → validateLead; pingLead → tasks->wait.
+
+## Open points (defaults chosen; easy to change)
+- ~~Package name / licence~~ — decided: `paypossible/sdk`, namespace `PayPossible\`, MIT © PayPossible, Inc. (team@paypossible.com).
+- Basic/Session auth: not implemented (interface allows adding).
+- Automatic 429/5xx retries: available but **off by default** (actions like `approveOrder` are not idempotent).
