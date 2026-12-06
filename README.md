@@ -38,7 +38,14 @@ if ($lead->status === LeadStatus::Approved) {
 - Any [PSR-18](https://www.php-fig.org/psr/psr-18/) HTTP client, such as Guzzle or Symfony HttpClient
 
 ```bash
-composer require paypossible/sdk guzzlehttp/guzzle
+composer require paypossible/sdk
+```
+
+The SDK needs a PSR-18 HTTP client. If your project doesn't have one yet,
+install one too, for example Guzzle:
+
+```bash
+composer require guzzlehttp/guzzle
 ```
 
 The SDK finds the installed HTTP client automatically. To use a specific
