@@ -42,21 +42,36 @@ final class ErrorMapper
             return new ValidationException($request, $response, new ValidationErrors($data));
         }
 
+        $class = self::exceptionClass($status, $code);
+
+        return new $class($request, $response, $code, $detail);
+    }
+
+    /**
+     * The exception class for an `ErrorResponse` with this status and code.
+     * Field errors (a 400 without a code) are a ValidationException instead.
+     *
+     * The generator uses this to document what each resource method throws.
+     *
+     * @return class-string<ApiException>
+     */
+    public static function exceptionClass(int $status, ?string $code): string
+    {
         return match (true) {
-            $status === 400 => new BadRequestException($request, $response, $code, $detail),
-            $status === 401 => new AuthenticationException($request, $response, $code, $detail),
+            $status === 400 => BadRequestException::class,
+            $status === 401 => AuthenticationException::class,
             $status === 403 => match ($code) {
-                'account_locked' => new AccountLockedException($request, $response, $code, $detail),
-                'token_blacklisted' => new TokenBlacklistedException($request, $response, $code, $detail),
-                'transition_not_allowed' => new TransitionNotAllowedException($request, $response, $code, $detail),
-                default => new PermissionDeniedException($request, $response, $code, $detail),
+                'account_locked' => AccountLockedException::class,
+                'token_blacklisted' => TokenBlacklistedException::class,
+                'transition_not_allowed' => TransitionNotAllowedException::class,
+                default => PermissionDeniedException::class,
             },
-            $status === 404 => new NotFoundException($request, $response, $code, $detail),
-            $status === 405 => new MethodNotAllowedException($request, $response, $code, $detail),
-            $status === 415 => new UnsupportedMediaTypeException($request, $response, $code, $detail),
-            $status === 429 => new RateLimitedException($request, $response, $code, $detail),
-            $status >= 500 => new ServerException($request, $response, $code, $detail),
-            default => new ApiException($request, $response, $code, $detail),
+            $status === 404 => NotFoundException::class,
+            $status === 405 => MethodNotAllowedException::class,
+            $status === 415 => UnsupportedMediaTypeException::class,
+            $status === 429 => RateLimitedException::class,
+            $status >= 500 => ServerException::class,
+            default => ApiException::class,
         };
     }
 

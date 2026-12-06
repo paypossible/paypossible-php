@@ -16,7 +16,7 @@
 **Goal**: One mapping from status and code to exception class.
 **Success Criteria**: fromResponse uses it; behaviour unchanged.
 **Tests**: ErrorMapperTest case per status/code pair.
-**Status**: Not Started
+**Status**: Complete
 
 ## Stage 3: Generator resolves $refs, writes typed @throws
 **Goal**: Each resource method documents the exceptions its spec responses can raise.

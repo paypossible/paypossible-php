@@ -41,6 +41,7 @@ final class ErrorMapperTest extends TestCase
     {
         yield 'parse_error' => [400, 'parse_error', 'Malformed request body. Send valid JSON.', BadRequestException::class];
         yield 'loan_declined' => [400, 'loan_declined', 'The loan was declined.', BadRequestException::class];
+        yield 'loan_locked' => [400, 'loan_locked', 'The loan is locked.', BadRequestException::class];
         yield 'not_authenticated' => [401, 'not_authenticated', 'Authentication credentials were not provided.', AuthenticationException::class];
         yield 'authentication_failed' => [401, 'authentication_failed', 'Incorrect authentication credentials.', AuthenticationException::class];
         yield 'account_locked' => [403, 'account_locked', 'Account locked.', AccountLockedException::class];
@@ -74,6 +75,20 @@ final class ErrorMapperTest extends TestCase
         self::assertSame($detail, $exception->detail);
         self::assertSame($status, $exception->statusCode());
         self::assertSame($status, $exception->getCode());
+    }
+
+    /**
+     * @param class-string<ApiException> $expectedClass
+     */
+    #[DataProvider('errorResponses')]
+    public function testExceptionClassForStatusAndCode(int $status, string $code, string $detail, string $expectedClass): void
+    {
+        self::assertSame($expectedClass, ErrorMapper::exceptionClass($status, $code));
+    }
+
+    public function testExceptionClassWithoutACode(): void
+    {
+        self::assertSame(PermissionDeniedException::class, ErrorMapper::exceptionClass(403, null));
     }
 
     public function testMessageNamesRequestStatusCodeAndDetail(): void
