@@ -155,15 +155,25 @@ Request bodies accept either the typed request object or a plain `array` (escape
 - **`Support\FieldRequirements`** (`requires('personal.ssn')`, `paths()`, `section()`, `isEmpty()`) types `ping_fields`/`apply_fields` on `MerchantSearchResult`, `OfferDetail` and `OfferDetailWithTask`.
 **Status**: Complete
 
-### Stage 4: Resources, JWT lifecycle, tasks, webhooks
-**Goal**: Generated resource classes wired into `PayPossible`; `JwtAuth` (login via `createToken`, `fromOtp()` via `verifyOtp`, proactive + one reactive refresh via `refreshToken`, `onRefresh` hook, no refresh on `token_blacklisted`/`refresh_expired`/`account_locked`); `tasks->wait()`; `StatusWebhookParser`.
-**Tests**:
-- JWT header is exactly `Authorization: JWT <t>`; token near `exp` triggers refresh before the request; 401 triggers exactly one refresh+retry; refresh failure surfaces original error; `onRefresh` called with new token.
-- One mocked happy-path test per resource method (method, path, body, query, decoded model) — generated table-driven from the spec where possible.
-- `createLoanOrder` 200 vs 201 distinguishes created; `sdkAuthOffer` 202 empty body returns void.
-- `tasks->wait` returns on `succeeded`/`failed`, throws `TaskTimeoutException`, never polls faster than the floor.
-- Webhook parse: lead/loan/order payloads → correct status enum; order `referenceId`; invalid JSON throws.
-**Status**: Not Started
+### Stage 4: JWT lifecycle, retries, task waiting, webhooks
+**Goal**: The second auth scheme (JWT), opt-in retries, `$pp->tasks->wait()`, a typed webhook parser, and a request-side test for every operation.
+**Done**:
+- **Time is injectable:** `psr/clock` ^1.0 (runtime) plus `Support\Sleeper`, `SystemClock` and `SystemSleeper`. `ClientOptions` gains `clock`, `sleeper`, `maxRetries` (default 0) and `maxRetryDelay` (default 60 s). Tests use `tests/Fixtures/FakeClock`, so nothing really sleeps.
+- **Retries** (`Transport`, opt-in):
+  - 429 is retried for any method after `Retry-After` (or backoff when it's missing); a `Retry-After` above `maxRetryDelay` fails at once.
+  - 5xx and network errors are retried only for GET/HEAD/PUT/DELETE/OPTIONS, never POST/PATCH.
+  - Backoff is 0.5 s × 2^n, capped at 8 s. The body is rewound for each resend.
+- **JWT** (`Auth\JwtAuth`, `JwtClaims`, `RefreshableCredentials`):
+  - `JwtAuth::login()` (createToken) and `fromOtp()` (verifyOtp) go through an internal anonymous transport on the same options; `verifyOtp` rejects credentialed calls.
+  - The token is refreshed proactively within `refreshLeeway` (300 s) of `exp` while inside the 7-day window from `orig_iat`, and reactively once after a 401 `authentication_failed`, followed by one resend.
+  - A refusal (400/401/403) is kept in `lastRefreshError()` and stops further refresh attempts; requests go on with the current token, so the API's own error surfaces.
+  - `onRefresh(string $token)` lets callers persist tokens; `token()` returns the current one; the token is redacted from debug output.
+- **Task waiting:**
+  - `Extension\WaitsForTasks`, mixed into the generated `Tasks` through the new `tools/Generator/extensions.php`. It polls until `succeeded`/`failed`, at most once per second (default every 3 s).
+  - A `null` task id returns `null`; otherwise it throws `TaskTimeoutException` with the last `Task`.
+- **Webhooks:** `Webhook\WebhookParser::parse()` returns a `StatusChange` with `status` typed as `LeadStatus`, `LoanStatus` or `OrderStatus` according to `type`. Unknown values stay strings; a bad body throws `InvalidWebhookException`.
+**Tests**: `JwtClaimsTest`, `JwtAuthTest`, `TransportRetryTest`, `WaitsForTasksTest`, `WebhookParserTest`. `OperationsTest` calls **all 89 operations** with a typed minimal body (`RequestBuilder`) and list queries, checking method, path, query, headers and body, plus 38 array-body cases. Shared `tests/Fixtures/OperationCaller`.
+**Status**: Complete
 
 ### Stage 5: Docs & release polish
 **Goal**: README (install, auth for Token/JWT incl. persistence, environments, pagination, PATCH null-vs-omit, money, errors, tasks, webhooks, regenerating from spec), `examples/` scripts, CHANGELOG, `.gitattributes` export-ignore. Remove `implementation.md` once all stages complete (per global guidelines).

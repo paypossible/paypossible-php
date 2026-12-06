@@ -37,8 +37,9 @@ final class ResourceWriter
 
     /**
      * @param list<array{Operation, string}> $operations each operation with its method name
+     * @param list<string>                   $traits     hand-written traits to mix in
      */
-    public function write(string $resource, array $operations): PhpFile
+    public function write(string $resource, array $operations, array $traits = []): PhpFile
     {
         $this->className = self::className($resource);
         $this->aliases = [];
@@ -51,7 +52,11 @@ final class ResourceWriter
         $constructor = $class->addMethod('__construct');
         $constructor->addPromotedParameter('transport')->setPrivate()->setReadOnly()->setType(Transport::class);
 
-        $uses = [Transport::class, PayPossibleException::class];
+        foreach ($traits as $trait) {
+            $class->addTrait($trait);
+        }
+
+        $uses = [Transport::class, PayPossibleException::class, ...$traits];
         Naming::assertUnique(array_map(static fn(array $entry): string => $entry[1], $operations), $resource);
         foreach ($operations as [$operation, $methodName]) {
             array_push($uses, ...$this->addMethod($class, $operation, $methodName));

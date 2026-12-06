@@ -18,7 +18,10 @@ $root = dirname(__DIR__);
 /** @var array<string, array{string, string}> $operationNames */
 $operationNames = require __DIR__ . '/Generator/operations.php';
 
-$files = (new Generator(Spec::fromFile($root . '/spec/openapi.json'), $operationNames))->generate();
+/** @var array<string, list<string>> $extensions */
+$extensions = require __DIR__ . '/Generator/extensions.php';
+
+$files = (new Generator(Spec::fromFile($root . '/spec/openapi.json'), $operationNames, $extensions))->generate();
 Generator::write($root . '/src', $files);
 
 $counts = [];

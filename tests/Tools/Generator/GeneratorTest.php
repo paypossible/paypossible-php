@@ -126,6 +126,19 @@ final class GeneratorTest extends TestCase
         ], $redacted);
     }
 
+    public function testTasksResourceMixesInTaskWaiting(): void
+    {
+        self::assertStringContainsString('use WaitsForTasks;', self::files()['Resource/Tasks.php']);
+    }
+
+    public function testExtensionForUnknownResourceFails(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('nonexistent');
+
+        (new Generator(Spec::fromFile(self::ROOT . '/spec/openapi.json'), self::operationNames(), ['nonexistent' => ['Some\\Trait']]))->generate();
+    }
+
     public function testUnmappedOperationFails(): void
     {
         $names = self::operationNames();
@@ -152,7 +165,16 @@ final class GeneratorTest extends TestCase
      */
     private static function files(): array
     {
-        return self::$files ??= (new Generator(Spec::fromFile(self::ROOT . '/spec/openapi.json'), self::operationNames()))->generate();
+        return self::$files ??= (new Generator(Spec::fromFile(self::ROOT . '/spec/openapi.json'), self::operationNames(), self::extensions()))->generate();
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private static function extensions(): array
+    {
+        /** @var array<string, list<string>> */
+        return require self::ROOT . '/tools/Generator/extensions.php';
     }
 
     /**

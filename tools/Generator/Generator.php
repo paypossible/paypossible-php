@@ -27,10 +27,12 @@ final class Generator
 
     /**
      * @param array<string, array{string, string}> $operationNames operationId → [resource, method]
+     * @param array<string, list<string>>          $extensions     resource → traits to mix in
      */
     public function __construct(
         private readonly Spec $spec,
         private readonly array $operationNames,
+        private readonly array $extensions = [],
     ) {}
 
     /**
@@ -69,8 +71,13 @@ final class Generator
             throw new RuntimeException(sprintf('operations.php names operations the spec no longer has: %s.', implode(', ', $stale)));
         }
 
+        $unknown = array_diff(array_keys($this->extensions), array_keys($byResource));
+        if ($unknown !== []) {
+            throw new RuntimeException(sprintf('extensions.php names resources the spec doesn\'t have: %s.', implode(', ', $unknown)));
+        }
+
         foreach ($byResource as $resource => $operations) {
-            $files['Resource/' . ResourceWriter::className($resource) . '.php'] = $resources->write($resource, $operations);
+            $files['Resource/' . ResourceWriter::className($resource) . '.php'] = $resources->write($resource, $operations, $this->extensions[$resource] ?? []);
         }
         $files[self::CLIENT_FILE] = ClientWriter::write(array_keys($byResource));
 

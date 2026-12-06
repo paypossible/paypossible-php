@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace PayPossible\Resource;
 
 use PayPossible\Exception\PayPossibleException;
+use PayPossible\Extension\WaitsForTasks;
 use PayPossible\Http\Path;
 use PayPossible\Http\Transport;
 use PayPossible\Model\Task;
@@ -18,6 +19,8 @@ use PayPossible\Model\Task;
  */
 final class Tasks
 {
+    use WaitsForTasks;
+
     public function __construct(
         private readonly Transport $transport,
     ) {}

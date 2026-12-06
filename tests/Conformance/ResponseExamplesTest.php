@@ -13,13 +13,12 @@ use PayPossible\Support\Created;
 use PayPossible\Support\Paginator;
 use PayPossible\Tests\Fixtures\Http;
 use PayPossible\Tests\Fixtures\ModelInspector;
+use PayPossible\Tests\Fixtures\OperationCaller;
 use PayPossible\Tests\Fixtures\SpecExamples;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
-use ReflectionMethod;
-use ReflectionProperty;
 
 /**
  * Every success response documented in the spec, sent through the matching
@@ -40,7 +39,7 @@ final class ResponseExamplesTest extends TestCase
         $client = Http::mockClient();
         $client->addResponse(Http::json($status, $example));
 
-        $result = self::call(self::paypossible($client), $operationId);
+        $result = OperationCaller::call(self::paypossible($client), $operationId, pathValue: self::ID);
 
         $request = $client->getLastRequest();
         self::assertInstanceOf(RequestInterface::class, $request);
@@ -48,28 +47,6 @@ final class ResponseExamplesTest extends TestCase
         self::assertSame((string) preg_replace('/\{\w+\}/', self::ID, $path), $request->getUri()->getPath());
 
         self::assertSame([], ModelInspector::problems(self::unwrap($result)));
-    }
-
-    private static function call(PayPossible $paypossible, string $operationId): mixed
-    {
-        /** @var array<string, array{string, string}> $names */
-        $names = require dirname(__DIR__, 2) . '/tools/Generator/operations.php';
-        [$resourceName, $methodName] = $names[$operationId];
-
-        $resource = (new ReflectionProperty(PayPossible::class, $resourceName))->getValue($paypossible);
-        self::assertIsObject($resource);
-        $method = new ReflectionMethod($resource, $methodName);
-
-        $arguments = [];
-        foreach ($method->getParameters() as $parameter) {
-            $arguments[] = match ($parameter->getName()) {
-                'body' => [],
-                'query' => null,
-                default => self::ID,
-            };
-        }
-
-        return $method->invokeArgs($resource, $arguments);
     }
 
     private static function unwrap(mixed $result): mixed
