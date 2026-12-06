@@ -48,8 +48,17 @@ committed, so the generated classes always match the spec.
 - Schemas reachable from request bodies become `Request\` classes. Required
   properties come first; optional ones default to `Omit::Value` and are left
   out of the JSON, so `null` can mean "clear".
-- `*Page` wrappers become `Paginator<T>`; `*Errors` schemas are skipped,
-  since errors are handled generically by `Http\ErrorMapper`.
+- `*Page` wrappers become `Paginator<T>`.
+- Error responses (4xx/5xx), an operation's own or shared ones referenced
+  from `components.responses`, become the method's `@throws`: one per
+  exception class, with the error codes (`x-error-codes`) behind it. The
+  class for a status and code comes from `Http\ErrorMapper::exceptionClass()`,
+  the mapping the runtime uses; a `ValidationErrors` schema adds
+  `ValidationException`. The schemas `ErrorResponse`, `FieldError` and
+  `ValidationErrors` are written by hand in `src/Exception`.
+- Generation stops on what it can't represent rather than skipping it: an
+  unknown response `$ref`, an error code missing from the `ErrorCode`
+  schema, or an error response with neither codes nor field errors.
 - Types: `anyOf[X, null]` → `?X`; enums → `Enum|string` (unknown values stay
   strings); money → `Money` (responses) or `Money|int|string` (requests);
   `date`/`date-time` → `DateTimeImmutable` (responses) or
@@ -66,7 +75,9 @@ committed, so the generated classes always match the spec.
 
 - Unit tests for the runtime and the generator (`tests/Http`, `tests/Auth`,
   `tests/Support`, `tests/Tools`).
-- `tests/Conformance`: every success, error and webhook example in the spec.
+- `tests/Conformance`: every success, error and webhook example in the spec
+  (shared error examples once per status), and every operation's error
+  responses checked against `ErrorCode`.
 - `tests/Resource/OperationsTest`: every operation's request.
 - `tests/ReadmeTest`: the README's code parses and names real classes.
 

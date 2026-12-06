@@ -227,17 +227,20 @@ Every exception the SDK throws implements `PayPossible\Exception\PayPossibleExce
 
 | Exception | When |
 |---|---|
-| `ValidationException` | 400: invalid input; `errors()` holds the field errors |
+| `ValidationException` | 400: invalid input; `errors()` returns the field errors as `ValidationErrors` |
 | `BadRequestException` | 400: other refusals (`parse_error`, `loan_declined`, `loan_locked`) |
 | `AuthenticationException` | 401: missing, wrong or expired credentials |
 | `PermissionDeniedException` | 403; subclasses `TransitionNotAllowedException`, `AccountLockedException`, `TokenBlacklistedException` |
 | `NotFoundException` | 404: no such object, or none you can see |
-| `MethodNotAllowedException` | 405 |
+| `MethodNotAllowedException` | 405: any path, for a method it doesn't support; `allowedMethods()` lists the others |
 | `UnsupportedMediaTypeException` | 415 |
 | `RateLimitedException` | 429; `retryAfter()` gives the seconds to wait |
 | `ServerException` | 5xx |
 | `TransportException` | no response: DNS, connection or timeout failure |
 | `UnexpectedResponseException` | a response the SDK can't use |
+
+Each resource method's `@throws` lists the exceptions the API documents for
+it, with their error codes.
 
 Branch on codes, which are stable, never on messages:
 

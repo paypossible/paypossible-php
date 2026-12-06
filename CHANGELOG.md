@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-06
+
+### Changed
+
+- **Breaking:** `FieldErrors` is renamed `ValidationErrors`, the name the
+  API's description gives it. `ValidationException::errors()` returns it;
+  replace `PayPossible\Exception\FieldErrors` with
+  `PayPossible\Exception\ValidationErrors` in your code.
+- Updated to the API's latest description, which shares error responses
+  between operations and no longer lists 405 for each one. The API itself is
+  unchanged.
+
+### Added
+
+- Each resource method's `@throws` lists the exceptions it can raise, with
+  their error codes, instead of only `PayPossibleException`.
+- `ErrorMapper::exceptionClass()` gives the exception class for a status and
+  error code.
+
 ## [0.1.0] - 2026-12-05
 
 The first release, covering the PayPossible V2 API.
@@ -32,4 +51,5 @@ The first release, covering the PayPossible V2 API.
 - Sensitive fields hidden from `var_dump()`, `print_r()` and debuggers.
 - Works with any PSR-18 HTTP client; time is injectable through PSR-20.
 
+[0.2.0]: https://github.com/paypossible/paypossible-php/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/paypossible/paypossible-php/releases/tag/v0.1.0

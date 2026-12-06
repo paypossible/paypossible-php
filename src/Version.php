@@ -9,5 +9,5 @@ namespace PayPossible;
  */
 final class Version
 {
-    public const string SDK = '0.1.0';
+    public const string SDK = '0.2.0';
 }
