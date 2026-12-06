@@ -1,0 +1,164 @@
+<?php
+
+/**
+ * Generated from spec/openapi.json by `composer generate`. Do not edit.
+ */
+
+declare(strict_types=1);
+
+namespace PayPossible\Model;
+
+use DateTimeImmutable;
+use PayPossible\Enum\CreditScore;
+use PayPossible\Enum\LeadChannel;
+use PayPossible\Enum\LeadStatus;
+use PayPossible\Enum\LoanPurpose;
+use PayPossible\Support\Hydrator;
+use PayPossible\Support\Money;
+
+/**
+ * An application for financing, with the applicant's details.
+ */
+final readonly class LeadDetail
+{
+    /** @var list<string> the JSON keys this model reads */
+    private const array FIELDS = [
+        'id',
+        'code',
+        'status',
+        'amount',
+        'purpose',
+        'credit_score',
+        'channel',
+        'is_shopify',
+        'merchant_id',
+        'cart_id',
+        'product_id',
+        'customer',
+        'max_offer_amount',
+        'date_created',
+        'date_updated',
+        'date_pinged',
+        'personal',
+        'address',
+        'employment',
+        'income',
+        'mortgage',
+        'bank_account',
+        'agree',
+        'entry_point',
+        'callback_url',
+        'cancel_url',
+        'redirect_url',
+        'actions',
+        'token',
+        'app_url',
+    ];
+
+    /**
+     * @param string $id Lead identifier.
+     * @param ?string $code Short reference code.
+     * @param LeadStatus|string $status Where the application is.
+     * @param ?Money $amount Amount requested (whole dollars).
+     * @param LoanPurpose|string|null $purpose What the financing is for.
+     * @param CreditScore|string|null $creditScore Self-reported credit band.
+     * @param LeadChannel|string|null $channel E-commerce platform, if any.
+     * @param bool $isShopify Whether it came from Shopify checkout.
+     * @param ?string $merchantId The merchant applied at.
+     * @param ?string $cartId The cart being financed, if any.
+     * @param ?string $productId The product being financed, if any.
+     * @param ?UserSummary $customer The applicant's account.
+     * @param ?Money $maxOfferAmount Largest amount offered so far (whole dollars).
+     * @param DateTimeImmutable $dateCreated When the application was created.
+     * @param DateTimeImmutable $dateUpdated When it last changed.
+     * @param ?DateTimeImmutable $datePinged When lenders were last asked.
+     * @param ?Personal $personal The applicant.
+     * @param ?LeadAddress $address Home address.
+     * @param ?Employment $employment Employment.
+     * @param ?Income $income Income.
+     * @param ?Mortgage $mortgage Mortgage.
+     * @param ?BankAccount $bankAccount Bank account.
+     * @param ?bool $agree Whether the applicant agreed to PayPossible's terms.
+     * @param ?string $entryPoint Where the application started.
+     * @param ?string $callbackUrl URL that receives the `statusChanged` webhook when the lead, or one of its loans or orders, changes status.
+     * @param ?string $cancelUrl Where to send an applicant who cancels.
+     * @param ?string $redirectUrl Where to send the applicant when done.
+     * @param LeadActions $actions What the caller may do now.
+     * @param ?string $token A login token (JWT) for the applicant, while the lead is pending and the applicant is a consumer: given to staff and admins of the merchant's business, so they can send the applicant a pre-authenticated link, and to an anonymous caller in the createLead response. Null otherwise.
+     * @param ?string $appUrl Link to the application, including `token` when one is given.
+     * @param array<mixed> $extra JSON fields this SDK version doesn't know
+     */
+    public function __construct(
+        public string $id,
+        public ?string $code,
+        public LeadStatus|string $status,
+        public ?Money $amount,
+        public LoanPurpose|string|null $purpose,
+        public CreditScore|string|null $creditScore,
+        public LeadChannel|string|null $channel,
+        public bool $isShopify,
+        public ?string $merchantId,
+        public ?string $cartId,
+        public ?string $productId,
+        public ?UserSummary $customer,
+        public ?Money $maxOfferAmount,
+        public DateTimeImmutable $dateCreated,
+        public DateTimeImmutable $dateUpdated,
+        public ?DateTimeImmutable $datePinged,
+        public ?Personal $personal,
+        public ?LeadAddress $address,
+        public ?Employment $employment,
+        public ?Income $income,
+        public ?Mortgage $mortgage,
+        public ?BankAccount $bankAccount,
+        public ?bool $agree,
+        public ?string $entryPoint,
+        public ?string $callbackUrl,
+        public ?string $cancelUrl,
+        public ?string $redirectUrl,
+        public LeadActions $actions,
+        public ?string $token,
+        public ?string $appUrl,
+        public array $extra = [],
+    ) {}
+
+    /**
+     * @param array<mixed> $data the decoded JSON object
+     */
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            id: Hydrator::string($data, 'id', 'LeadDetail'),
+            code: Hydrator::nullableString($data, 'code', 'LeadDetail'),
+            status: Hydrator::enum($data, 'status', 'LeadDetail', LeadStatus::class),
+            amount: Hydrator::nullableMoney($data, 'amount', 'LeadDetail'),
+            purpose: Hydrator::nullableEnum($data, 'purpose', 'LeadDetail', LoanPurpose::class),
+            creditScore: Hydrator::nullableEnum($data, 'credit_score', 'LeadDetail', CreditScore::class),
+            channel: Hydrator::nullableEnum($data, 'channel', 'LeadDetail', LeadChannel::class),
+            isShopify: Hydrator::bool($data, 'is_shopify', 'LeadDetail'),
+            merchantId: Hydrator::nullableString($data, 'merchant_id', 'LeadDetail'),
+            cartId: Hydrator::nullableString($data, 'cart_id', 'LeadDetail'),
+            productId: Hydrator::nullableString($data, 'product_id', 'LeadDetail'),
+            customer: Hydrator::nullableObject($data, 'customer', 'LeadDetail', UserSummary::fromArray(...)),
+            maxOfferAmount: Hydrator::nullableMoney($data, 'max_offer_amount', 'LeadDetail'),
+            dateCreated: Hydrator::dateTime($data, 'date_created', 'LeadDetail'),
+            dateUpdated: Hydrator::dateTime($data, 'date_updated', 'LeadDetail'),
+            datePinged: Hydrator::nullableDateTime($data, 'date_pinged', 'LeadDetail'),
+            personal: Hydrator::nullableObject($data, 'personal', 'LeadDetail', Personal::fromArray(...)),
+            address: Hydrator::nullableObject($data, 'address', 'LeadDetail', LeadAddress::fromArray(...)),
+            employment: Hydrator::nullableObject($data, 'employment', 'LeadDetail', Employment::fromArray(...)),
+            income: Hydrator::nullableObject($data, 'income', 'LeadDetail', Income::fromArray(...)),
+            mortgage: Hydrator::nullableObject($data, 'mortgage', 'LeadDetail', Mortgage::fromArray(...)),
+            bankAccount: Hydrator::nullableObject($data, 'bank_account', 'LeadDetail', BankAccount::fromArray(...)),
+            agree: Hydrator::nullableBool($data, 'agree', 'LeadDetail'),
+            entryPoint: Hydrator::nullableString($data, 'entry_point', 'LeadDetail'),
+            callbackUrl: Hydrator::nullableString($data, 'callback_url', 'LeadDetail'),
+            cancelUrl: Hydrator::nullableString($data, 'cancel_url', 'LeadDetail'),
+            redirectUrl: Hydrator::nullableString($data, 'redirect_url', 'LeadDetail'),
+            actions: Hydrator::object($data, 'actions', 'LeadDetail', LeadActions::fromArray(...)),
+            token: Hydrator::nullableString($data, 'token', 'LeadDetail'),
+            appUrl: Hydrator::nullableString($data, 'app_url', 'LeadDetail'),
+            extra: Hydrator::extra($data, self::FIELDS),
+        );
+    }
+}

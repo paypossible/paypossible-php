@@ -66,13 +66,16 @@ src/
     RateLimitedException 429 · ServerException 5xx · TransportException (PSR-18 failures) · TaskTimeoutException
     FieldErrors.php · FieldError.php
   Support/
-    Omit.php (enum) · Money.php · Page.php · Paginator.php · FieldRequirements.php · Hydrator.php
+    Omit.php (enum) · Money.php · Page.php · Paginator.php · Hydrator.php · Created.php · FieldRequirements.php
   Webhook/StatusWebhookParser.php
-  Resource/        # GENERATED: one class per tag (Leads, Orders, Offers, Loans, Tasks, Tokens, Otp, Users, …)
-  Model/           # GENERATED: final readonly response DTOs with static fromArray()
-  Request/         # GENERATED: request bodies (LeadCreate, LeadUpdate…) + list query objects (ListLeadsQuery…)
-  Enum/            # GENERATED: backed string enums (39), with x-enum-descriptions as docblocks/label()
-tools/generator/   # generator (dev only, not autoloaded in prod): reads spec/openapi.json → src/{Resource,Model,Request,Enum}
+  PayPossible.php  # GENERATED: entry class, one readonly property per resource
+  Resource/        # GENERATED: 19 classes, one per tag (Leads, Orders, Offers, Loans, Tasks, Tokens, Otp, Users, …)
+  Model/           # GENERATED: 58 final readonly response classes with fromArray() and $extra
+  Request/         # GENERATED: 46 final readonly JsonSerializable request bodies (LeadCreate, LeadUpdate, …)
+  Query/           # GENERATED: 15 list query objects (ListLeadsQuery, …)
+  Enum/            # GENERATED: 55 backed string enums (39 schemas, Language, 15 …Ordering)
+tools/Generator/   # generator (dev only, export-ignored): spec/openapi.json → the GENERATED parts of src/
+tools/generate.php # CLI entry; `composer generate` runs it, then php-cs-fixer
 tests/
 ```
 
@@ -87,14 +90,14 @@ foreach ($pp->leads->list(new ListLeadsQuery(status: [LeadStatus::Approved]))->i
 
 $jwt = JwtAuth::login($username, $password, onRefresh: fn(string $t) => $store->save($t)); // createToken
 ```
-Method names: tag resource + verb derived from `operationId` (`createLead` → `leads->create`, `pingLead` → `leads->ping`, `getMerchantAsLowAs` → `merchants->asLowAs`). The generator holds an explicit override map for odd ones; `operationId` stays in each method's docblock.
+Method names come from an explicit map, `tools/Generator/operations.php` (`createLead` → `leads->create`, `getCurrentUser` → `users->me`, `listBusinessUsers` → `businesses->listUsers`, `getMerchantAsLowAs` → `merchants->asLowAs`). Deriving them from `operationId` collides (users and businesses each have two `get`/`list`s), so the generator fails on an unmapped or stale operation instead. `operationId` stays in each method's docblock.
 
 Request bodies accept either the typed request object or a plain `array` (escape hatch for new fields before regeneration).
 
 **Dependencies:** each is added in the stage that first uses it.
-- Stage 0 (dev): `phpunit/phpunit` ^12.5 (PHPUnit 13 needs PHP ≥ 8.4.1, above our 8.3 floor), `phpstan/phpstan` ^2.1 (level max) + `phpstan-strict-rules` + `phpstan-phpunit`, `friendsofphp/php-cs-fixer` ^3.95 (`@PER-CS`).
+- Stage 0 (dev): `phpunit/phpunit` ^12.5 (PHPUnit 13 needs PHP ≥ 8.4.1, above our 8.3 floor), `phpstan/phpstan` ^2.4 (level max; 2.1.0 gave a false positive on the generator) + `phpstan-strict-rules` + `phpstan-phpunit`, `friendsofphp/php-cs-fixer` ^3.95 (`@PER-CS`).
 - Stage 1: runtime `psr/http-client` ^1.0, `psr/http-factory` ^1.1, `psr/http-message` ^1.1 || ^2.0, `php-http/discovery` ^1.20; dev `php-http/mock-client` ^1.6.1, `nyholm/psr7` ^1.8.2, `php-http/httplug` ^2.4.1 (minimums raised to the first releases without PHP 8.4 implicit-nullable deprecations).
-- Stage 2 (dev): `nette/php-generator`.
+- Stage 2 (dev): `nette/php-generator` ^4.2.
 - Stage 5 (dev, examples): `guzzlehttp/guzzle`.
 
 ---
@@ -119,15 +122,20 @@ Request bodies accept either the typed request object or a plain `array` (escape
 **Tests**: 152 tests covering the wire format (headers, repeated-key query, `true`/`false`, RFC 3986, `Omit` vs `null`, `{}`), money normalization, every documented error code → exception, `Allow`/`Retry-After` (seconds and HTTP-date), field-error paths incl. list items and a field named `code`, pagination (lazy, host check, loop guard), token validation and redaction, base-URI validation.
 **Status**: Complete
 
-### Stage 2: Generator
-**Goal**: `tools/generator` (`composer generate`) that reads `spec/openapi.json` and writes Enum/Model/Request/Resource classes with docblocks from descriptions; idempotent output; formatted by php-cs-fixer.
-Mapping rules: `anyOf[X,null]`→`?X`; `$ref` enum→`Enum|string` in responses / `Enum` in requests; Money/money-input anyOf→`Money` / `Money|int|string`; `format: date-time`→`DateTimeImmutable`; `format: date`→`DateTimeImmutable` (date-only serializer); `type: object` with no props / `{}`→`array<string,mixed>`/`mixed`; arrays→`list<T>` with `@var` generics; inline `allOf[ref]`→ref; query `anyOf[array,null]` → `?list<T>`; per-endpoint `ordering` inline enums → generated `LeadOrdering` etc.; `*Errors` / `*QueryErrors` schemas skipped. Optional request props default `Omit::Value`; required ones have no default. Responses map status → model, empty body → void, `createLoanOrder` 200/201 special-cased.
-**Tests**: golden-file tests for a handful of representative schemas (Money input, nullable enum, three-state PATCH, required-nullable `SDKCallbackInput.token`, list query); `composer generate && git diff --exit-code` in CI.
-**Status**: Not Started
+### Stage 2: Generator + generated surface
+**Goal**: `tools/Generator` + `composer generate` read `spec/openapi.json` and write enums, models, requests, queries, resources and `PayPossible.php`, formatted by php-cs-fixer, deterministic, committed. (Scope change: the output is committed in this stage, not Stage 3, since the generator can't be checked without it.)
+**Mapping** (`tools/Generator/TypeMapper.php`):
+- Schemas reachable from 2xx responses and the webhook → `Model\` (page wrappers become `Page<T>`; `Money`, `ErrorResponse`, `FieldError` are hand-written). Schemas reachable from request bodies → `Request\`. Schemas reachable only from errors (`*Errors`) are skipped. `EmailInput` is both, so it gets `fromArray()` too.
+- Models: `anyOf[X, null]` → `?X`; enum ref → `Enum|string` (an unknown value stays a string); `Money`; `date`/`date-time` → `DateTimeImmutable`; object ref → model; list of refs → `list<T>`; bare `object` → `array<mixed>`; `{}` → `mixed`; union of enum refs (`StatusWebhook.status`) → `string`. A field not in `required` is nullable. Read via `Support\Hydrator`, which throws `UnexpectedResponseException` naming `Model.field` on a missing required value or a wrong type; unknown keys go to `$extra`.
+- Requests: required properties first, without a default; optional ones default to `Omit::Value`. Money input → `Money|int|string`; dates → `DateTimeInterface|string` (`date` serialized `Y-m-d`); enums → `Enum|string`; `allOf[$ref]` → the ref.
+- Queries: every parameter `?T = null`; repeatable filters `?list<T>`; `__gte`/`__lt` `DateTimeInterface|string|null`; `ordering` → a per-list `…Ordering` enum (`-date_created` → `DateCreatedDesc`, `date_created` → `DateCreatedAsc`).
+- Names: camelCase properties; enum cases PascalCase (`bi-week` → `BiWeek`, `''` → `Undetermined`, `AL` stays). The generator fails on collisions. A class named like its resource (`OTP` in `Otp`) is imported under an alias.
+- Resources: body `XRequest|array $body` (`= []` when nothing is required); list → `Paginator<T>`; 204 or empty 202 → `void`; `createLoanOrder` → `Created<OrderDetail>`; `listTimezones` → `list<Timezone>`; `sdk-params` → `?array`.
+**Tests**: `NamingTest`, `TypeMapperTest` (each mapping rule in each context), `HydratorTest`, `GeneratorTest` (output files = committed files, header, every operation has its method, unmapped/stale operations fail), `GeneratedCodeTest` (spec examples hydrate; `LeadUpdate` null vs omit; `SDKCallbackInput` sends required nulls; query encoding), `ResourcesTest` (one per response kind), `PayPossibleTest`. CI regenerates and fails on any diff.
+**Status**: Complete
 
-### Stage 3: Generated models, requests, enums + hydration conformance
-**Goal**: Run the generator; commit output. `fromArray()` hydration tolerant of unknown keys and unknown enum values.
-**Tests**: data-driven test iterating **every response example in the spec** (595 `examples` entries) and hydrating it into its schema's model without errors; round-trip tests for request examples; `__debugInfo` redacts `ssn`/`account_number`/token URLs; unknown enum value keeps raw string.
+### Stage 3: Conformance and polish of the generated surface
+**Goal**: Hydrate **every response example in the spec** into its model; serialize request examples; `__debugInfo` redaction of `ssn`, `account_number` and login-token URLs; typed `ErrorCode`/`FieldErrorCode` accessors on exceptions (raw strings until now). Tests read examples with `tests/Fixtures/SpecExamples.php`.
 **Status**: Not Started
 
 ### Stage 4: Resources, JWT lifecycle, tasks, webhooks

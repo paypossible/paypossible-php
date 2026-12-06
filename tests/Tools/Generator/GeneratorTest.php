@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PayPossible\Tests\Tools\Generator;
+
+use PayPossible\Tools\Generator\ClientWriter;
+use PayPossible\Tools\Generator\EnumWriter;
+use PayPossible\Tools\Generator\Generator;
+use PayPossible\Tools\Generator\ModelWriter;
+use PayPossible\Tools\Generator\Naming;
+use PayPossible\Tools\Generator\Operation;
+use PayPossible\Tools\Generator\QueryWriter;
+use PayPossible\Tools\Generator\RequestWriter;
+use PayPossible\Tools\Generator\ResourceWriter;
+use PayPossible\Tools\Generator\Spec;
+use PayPossible\Tools\Generator\TypeMapper;
+use PayPossible\Tools\Generator\Writer;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+/**
+ * Runs the generator on the real spec. The committed output's formatting is
+ * checked in CI by regenerating and diffing; here we check what it produces.
+ */
+#[CoversClass(Generator::class)]
+#[CoversClass(Spec::class)]
+#[CoversClass(Operation::class)]
+#[CoversClass(TypeMapper::class)]
+#[CoversClass(Naming::class)]
+#[CoversClass(Writer::class)]
+#[CoversClass(EnumWriter::class)]
+#[CoversClass(ModelWriter::class)]
+#[CoversClass(RequestWriter::class)]
+#[CoversClass(QueryWriter::class)]
+#[CoversClass(ResourceWriter::class)]
+#[CoversClass(ClientWriter::class)]
+final class GeneratorTest extends TestCase
+{
+    private const string ROOT = __DIR__ . '/../../..';
+
+    /** @var array<string, string>|null */
+    private static ?array $files = null;
+
+    public function testGeneratesExactlyTheCommittedFiles(): void
+    {
+        $committed = [];
+        foreach (Generator::OUTPUT_DIRS as $dir) {
+            $paths = glob(self::ROOT . '/src/' . $dir . '/*.php');
+            foreach ($paths === false ? [] : $paths as $path) {
+                $committed[] = $dir . '/' . basename($path);
+            }
+        }
+        $committed[] = Generator::CLIENT_FILE;
+        sort($committed);
+
+        self::assertSame($committed, array_keys(self::files()));
+    }
+
+    public function testEveryFileCarriesTheGeneratedHeader(): void
+    {
+        foreach (self::files() as $path => $contents) {
+            self::assertStringContainsString(Writer::HEADER, $contents, $path);
+        }
+    }
+
+    public function testResourceMethodsCoverEveryOperation(): void
+    {
+        $spec = Spec::fromFile(self::ROOT . '/spec/openapi.json');
+        $names = self::operationNames();
+
+        foreach ($spec->operations() as $operation) {
+            [$resource, $method] = $names[$operation->id];
+            $file = self::files()['Resource/' . ResourceWriter::className($resource) . '.php'];
+            self::assertStringContainsString(sprintf('public function %s(', $method), $file, $operation->id);
+            self::assertStringContainsString(sprintf('(%s)', $operation->id), $file, $operation->id);
+        }
+    }
+
+    public function testUnmappedOperationFails(): void
+    {
+        $names = self::operationNames();
+        unset($names['getTask']);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('getTask');
+
+        (new Generator(Spec::fromFile(self::ROOT . '/spec/openapi.json'), $names))->generate();
+    }
+
+    public function testStaleMappingFails(): void
+    {
+        $names = self::operationNames() + ['removedOperation' => ['tasks', 'removed']];
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('removedOperation');
+
+        (new Generator(Spec::fromFile(self::ROOT . '/spec/openapi.json'), $names))->generate();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function files(): array
+    {
+        return self::$files ??= (new Generator(Spec::fromFile(self::ROOT . '/spec/openapi.json'), self::operationNames()))->generate();
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    private static function operationNames(): array
+    {
+        /** @var array<string, array{string, string}> */
+        return require self::ROOT . '/tools/Generator/operations.php';
+    }
+}

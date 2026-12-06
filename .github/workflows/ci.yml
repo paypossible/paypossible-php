@@ -24,6 +24,12 @@ jobs:
 
       - uses: ramsey/composer-install@v3
 
+      - name: Generated code matches the spec
+        run: |
+          composer generate
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+
       - run: composer cs
 
       - run: composer analyse
