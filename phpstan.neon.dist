@@ -9,4 +9,5 @@ parameters:
     - src
     - tests
     - tools
+    - examples
   treatPhpDocTypesAsCertain: false

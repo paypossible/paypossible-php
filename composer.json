@@ -11,6 +11,7 @@
         "financing",
         "lending"
     ],
+    "homepage": "https://paypossible.com",
     "authors": [
         {
             "name": "PayPossible, Inc.",
@@ -18,7 +19,9 @@
         }
     ],
     "support": {
-        "email": "team@paypossible.com"
+        "email": "team@paypossible.com",
+        "issues": "https://github.com/paypossible/paypossible-php/issues",
+        "source": "https://github.com/paypossible/paypossible-php"
     },
     "require": {
         "php": "^8.3",
@@ -30,6 +33,7 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
+        "guzzlehttp/guzzle": "^8.6",
         "nette/php-generator": "^4.2",
         "nyholm/psr7": "^1.8.2",
         "php-http/httplug": "^2.4.1",
@@ -38,6 +42,10 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^12.5"
+    },
+    "suggest": {
+        "guzzlehttp/guzzle": "A PSR-18 HTTP client; any PSR-18 client works.",
+        "symfony/http-client": "A PSR-18 HTTP client (with nyholm/psr7); any PSR-18 client works."
     },
     "autoload": {
         "psr-4": {

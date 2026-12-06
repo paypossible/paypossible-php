@@ -175,12 +175,17 @@ Request bodies accept either the typed request object or a plain `array` (escape
 **Tests**: `JwtClaimsTest`, `JwtAuthTest`, `TransportRetryTest`, `WaitsForTasksTest`, `WebhookParserTest`. `OperationsTest` calls **all 89 operations** with a typed minimal body (`RequestBuilder`) and list queries, checking method, path, query, headers and body, plus 38 array-body cases. Shared `tests/Fixtures/OperationCaller`.
 **Status**: Complete
 
-### Stage 5: Docs & release polish
-**Goal**: README (install, auth for Token/JWT incl. persistence, environments, pagination, PATCH null-vs-omit, money, errors, tasks, webhooks, regenerating from spec), `examples/` scripts, CHANGELOG, `.gitattributes` export-ignore. Remove `implementation.md` once all stages complete (per global guidelines).
-**Success Criteria**: examples run against staging with a real token (manual); all quality gates green.
-**Status**: Not Started
-
----
+### Stage 5: Docs, examples and 0.1.0 release prep
+**Done**:
+- README rewritten for users, with `tests/ReadmeTest` keeping its code parseable and its class and method names real.
+- `CONTRIBUTING.md` for maintainers (layout, generator, updating the spec, releasing), `CHANGELOG.md` (0.1.0, unreleased), `Version::SDK = 0.1.0`.
+- `composer.json` gets homepage, support links and `suggest`.
+- Eight `examples/`, PHPStan-checked and export-ignored.
+- Live staging run (read-only):
+  - Examples 01, 02, 03 and 08 pass, and a probe of 24 read calls across 17 resources found no unknown fields or enum values.
+  - Findings for the API team: `validatePhone` returns 200 `"+NoneNone"` for non-numeric input and `"+1123"` for `"123"`, where the spec documents a 400 `invalid_phone`.
+  - Finding for this machine: PHP 8.4.12 with libcurl 8.16.0 turns on curl's verbose mode (`setopt(41)` misread), which prints request headers, credentials included, to stderr.
+**Status**: Complete
 
 ## Verification
 - `composer test` (unit + spec-example conformance + golden generator tests), `composer analyse` (PHPStan max, 0 errors), `composer cs -- --dry-run`.

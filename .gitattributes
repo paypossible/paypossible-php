@@ -1,10 +1,13 @@
 * text=auto eol=lf
 
 /.editorconfig          export-ignore
+/.env.examples          export-ignore
 /.gitattributes         export-ignore
 /.github                export-ignore
 /.gitignore             export-ignore
 /.php-cs-fixer.dist.php export-ignore
+/CONTRIBUTING.md        export-ignore
+/examples               export-ignore
 /implementation.md      export-ignore
 /phpstan.neon.dist      export-ignore
 /phpunit.xml.dist       export-ignore

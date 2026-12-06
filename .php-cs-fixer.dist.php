@@ -7,7 +7,7 @@ use PhpCsFixer\Finder;
 
 $finder = Finder::create()
     ->in(array_filter(
-        [__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/tools'],
+        [__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/tools', __DIR__ . '/examples'],
         is_dir(...),
     ))
     ->append([__FILE__]);
