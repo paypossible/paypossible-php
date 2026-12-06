@@ -10,7 +10,7 @@
 **Goal**: The field-error tree is named as in the spec.
 **Success Criteria**: No `FieldErrors` left in src/tests/docs; `composer ci` green.
 **Tests**: ValidationErrorsTest, incl. a nested ValidationErrors inside a list item's field.
-**Status**: Not Started
+**Status**: Complete
 
 ## Stage 2: ErrorMapper::exceptionClass
 **Goal**: One mapping from status and code to exception class.

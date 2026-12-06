@@ -17,7 +17,7 @@ final class Spec
     private const array HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
     /** Schemas the runtime implements by hand. */
-    private const array HAND_WRITTEN = ['Money', 'ErrorResponse', 'FieldError'];
+    private const array HAND_WRITTEN = ['Money', 'ErrorResponse', 'FieldError', 'ValidationErrors'];
 
     /** @var array<string, array<mixed>> */
     private array $schemas = [];

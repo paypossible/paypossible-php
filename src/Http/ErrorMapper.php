@@ -8,7 +8,6 @@ use PayPossible\Exception\AccountLockedException;
 use PayPossible\Exception\ApiException;
 use PayPossible\Exception\AuthenticationException;
 use PayPossible\Exception\BadRequestException;
-use PayPossible\Exception\FieldErrors;
 use PayPossible\Exception\MethodNotAllowedException;
 use PayPossible\Exception\NotFoundException;
 use PayPossible\Exception\PermissionDeniedException;
@@ -17,6 +16,7 @@ use PayPossible\Exception\ServerException;
 use PayPossible\Exception\TokenBlacklistedException;
 use PayPossible\Exception\TransitionNotAllowedException;
 use PayPossible\Exception\UnsupportedMediaTypeException;
+use PayPossible\Exception\ValidationErrors;
 use PayPossible\Exception\ValidationException;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -39,7 +39,7 @@ final class ErrorMapper
         $detail ??= $response->getReasonPhrase() !== '' ? $response->getReasonPhrase() : null;
 
         if ($status === 400 && $code === null && is_array($data)) {
-            return new ValidationException($request, $response, new FieldErrors($data));
+            return new ValidationException($request, $response, new ValidationErrors($data));
         }
 
         return match (true) {

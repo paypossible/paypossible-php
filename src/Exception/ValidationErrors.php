@@ -11,7 +11,8 @@ use PayPossible\Enum\FieldErrorCode;
 use Traversable;
 
 /**
- * The field errors from a 400 response, keyed by dotted field path.
+ * The field errors from a 400 response (the spec's `ValidationErrors`),
+ * keyed by dotted field path.
  *
  * The API nests errors like its input: a nested object's errors sit under its
  * field, and a list's under its field as a list with one entry per item
@@ -24,7 +25,7 @@ use Traversable;
  *
  * @implements IteratorAggregate<string, list<FieldError>>
  */
-final class FieldErrors implements IteratorAggregate, Countable
+final class ValidationErrors implements IteratorAggregate, Countable
 {
     public const string NON_FIELD = 'non_field_errors';
 

@@ -18,17 +18,17 @@ final class ValidationException extends BadRequestException
     public function __construct(
         RequestInterface $request,
         ResponseInterface $response,
-        private readonly FieldErrors $errors,
+        private readonly ValidationErrors $errors,
     ) {
         parent::__construct($request, $response, null, self::summarize($errors));
     }
 
-    public function errors(): FieldErrors
+    public function errors(): ValidationErrors
     {
         return $this->errors;
     }
 
-    private static function summarize(FieldErrors $errors): string
+    private static function summarize(ValidationErrors $errors): string
     {
         $parts = [];
         foreach ($errors as $path => $fieldErrors) {
